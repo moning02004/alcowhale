@@ -74,53 +74,124 @@ const SHAPES: Record<string, Shape> = {
     },
 };
 
-type Look = {shape: Shape; glass: string; cap: string; label: string; ink: string; liquid?: string}
+/** 라벨 꾸밈: 와인(테두리·문장) · 검정 금박 · 타원 · 띠 · 세로 라벨(사케) · 단정한 줄 */
+type LabelStyle = "classic" | "black" | "oval" | "band" | "tall" | "minimal"
+type Look = {shape: Shape; glass: string; cap: string; label: string; ink: string; style: LabelStyle; liquid?: string}
 
 const PAPER = "#F3EADB";
 const INK = "#2A1A14";
+const GOLD = "#D9AE62";
 
-/** 종류·세부 종류 → 병 모양과 색 */
+/** 종류·세부 종류 → 병 모양, 색, 라벨 꾸밈 */
 function lookOf(category: Category, subtype: string): Look {
     const t = subtype || "";
+    const paper = {label: PAPER, ink: INK};
     switch (category) {
         case "wine":
-            if (t.includes("스파클링")) return {shape: SHAPES.sparkling, glass: "#1F3A28", cap: "#C9A24A", label: PAPER, ink: INK};
-            if (t.includes("화이트")) return {shape: SHAPES.burgundy, glass: "#B9BE7A", cap: "#C9A24A", label: PAPER, ink: INK};
-            if (t.includes("로제")) return {shape: SHAPES.burgundy, glass: "#E7A3A6", cap: "#B03A55", label: PAPER, ink: INK};
-            if (t.includes("디저트") || t.includes("주정")) return {shape: SHAPES.bordeaux, glass: "#5B2A12", cap: "#C9A24A", label: PAPER, ink: INK};
-            return {shape: SHAPES.bordeaux, glass: "#3B0F1E", cap: "#7E1730", label: PAPER, ink: INK};
+            if (t.includes("스파클링")) return {shape: SHAPES.sparkling, glass: "#1F3A28", cap: "#C9A24A", label: "#F6F1E4", ink: "#1F3A28", style: "classic"};
+            if (t.includes("화이트")) return {shape: SHAPES.burgundy, glass: "#B9BE7A", cap: "#C9A24A", ...paper, style: "classic"};
+            if (t.includes("로제")) return {shape: SHAPES.burgundy, glass: "#E7A3A6", cap: "#B03A55", label: "#FFFFFF", ink: "#8E2A44", style: "minimal"};
+            if (t.includes("디저트") || t.includes("주정")) return {shape: SHAPES.bordeaux, glass: "#5B2A12", cap: "#C9A24A", ...paper, style: "classic"};
+            return {shape: SHAPES.bordeaux, glass: "#3B0F1E", cap: "#7E1730", ...paper, style: "classic"};
         case "whisky":
-            return {shape: SHAPES.whisky, glass: "#D8CBB0", liquid: t.includes("버번") ? "#A8501A" : "#C27A26", cap: "#6B4423", label: "#1C1A24", ink: "#E9D7A8"};
+            return {shape: SHAPES.whisky, glass: "#D8CBB0", liquid: t.includes("버번") ? "#A8501A" : "#C27A26", cap: "#6B4423",
+                label: "#17151D", ink: GOLD, style: "black"};
         case "beer":
-            if (t.includes("스타우트")) return {shape: SHAPES.beer, glass: "#1E140E", cap: "#C9A24A", label: "#E9D7A8", ink: INK};
-            if (t.includes("밀")) return {shape: SHAPES.beer, glass: "#8A5A1A", cap: "#E2E2E2", label: PAPER, ink: INK};
-            return {shape: SHAPES.beer, glass: "#5B3413", cap: "#C9A24A", label: PAPER, ink: INK};
+            if (t.includes("스타우트")) return {shape: SHAPES.beer, glass: "#1E140E", cap: "#C9A24A", label: "#E9D7A8", ink: INK, style: "oval"};
+            if (t.includes("밀")) return {shape: SHAPES.beer, glass: "#8A5A1A", cap: "#E2E2E2", label: "#FFFFFF", ink: "#2C4A8A", style: "oval"};
+            return {shape: SHAPES.beer, glass: "#5B3413", cap: "#C9A24A", label: "#F4F1E8", ink: "#B0283C", style: "oval"};
         case "soju":
-            return {shape: SHAPES.soju, glass: "#3E9A5C", cap: "#1F6B3A", label: "#F4F7F2", ink: "#1F4D2E"};
+            return {shape: SHAPES.soju, glass: "#3E9A5C", cap: "#1F6B3A", label: "#F4F7F2", ink: "#1F6B3A", style: "band"};
         case "traditional":
-            if (t.includes("막걸리")) return {shape: SHAPES.makgeolli, glass: "#EFEADF", cap: "#2F7D4A", label: "#2F7D4A", ink: "#F4F7F2"};
-            if (t.includes("과실")) return {shape: SHAPES.round, glass: "#8E2A44", cap: "#C9A24A", label: PAPER, ink: INK};
-            if (t.includes("소주")) return {shape: SHAPES.spirits, glass: "#DCE3E6", cap: "#2A2A2A", label: PAPER, ink: INK};
-            return {shape: SHAPES.sake, glass: "#C9A24A", cap: "#6B4423", label: PAPER, ink: INK};
+            if (t.includes("막걸리")) return {shape: SHAPES.makgeolli, glass: "#EFEADF", cap: "#2F7D4A", label: "#2F7D4A", ink: "#F4F7F2", style: "band"};
+            if (t.includes("과실")) return {shape: SHAPES.round, glass: "#8E2A44", cap: "#C9A24A", ...paper, style: "oval"};
+            if (t.includes("소주")) return {shape: SHAPES.spirits, glass: "#DCE3E6", cap: "#2A2A2A", label: "#FBFAF6", ink: "#1A1A1A", style: "tall"};
+            return {shape: SHAPES.sake, glass: "#C9A24A", cap: "#6B4423", ...paper, style: "tall"};
         case "sake":
-            return {shape: SHAPES.sake, glass: "#DDE6EA", cap: "#B0283C", label: "#F7F2E8", ink: "#1A1A1A"};
+            return {shape: SHAPES.sake, glass: "#DDE6EA", cap: "#B0283C", label: "#FBFAF6", ink: "#1A1A1A", style: "tall"};
         case "spirits":
-            return {shape: SHAPES.spirits, glass: "#D6E4EA", cap: "#1F2A44", label: PAPER, ink: INK};
+            return {shape: SHAPES.spirits, glass: "#D6E4EA", cap: "#1F2A44", label: "#FFFFFF", ink: "#1F2A44", style: "minimal"};
         case "liqueur":
-            return {shape: SHAPES.round, glass: "#7A3A16", cap: "#C9A24A", label: PAPER, ink: INK};
+            return {shape: SHAPES.round, glass: "#7A3A16", cap: "#C9A24A", label: "#17151D", ink: GOLD, style: "oval"};
         case "cocktail":
-            return {shape: SHAPES.round, glass: "#C2405A", cap: "#2A2A2A", label: PAPER, ink: INK};
+            return {shape: SHAPES.round, glass: "#C2405A", cap: "#2A2A2A", label: "#FFFFFF", ink: "#C2405A", style: "oval"};
         default:
-            return {shape: SHAPES.spirits, glass: "#6B6B7A", cap: "#2A2A2A", label: PAPER, ink: INK};
+            return {shape: SHAPES.spirits, glass: "#6B6B7A", cap: "#2A2A2A", label: "#FFFFFF", ink: INK, style: "minimal"};
     }
 }
 
-/** 병 하나 (SVG) + 작은 라벨 */
-export function Bottle({drink, className = ""}: {drink: Pick<DrinkListItem, "id" | "name" | "category" | "subtype">; className?: string}) {
+/** 라벨 바탕과 장식 (SVG, viewBox 좌표) */
+function LabelArt({look, clip}: {look: Look; clip: string}) {
+    const {x, y, w, h} = look.shape.label;
+    const c = `url(#${clip})`;
+    const line = {fill: "none", stroke: look.ink, strokeWidth: 0.35};
+    switch (look.style) {
+        case "oval":
+            return (
+                <g clipPath={c}>
+                    <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} fill={look.label}/>
+                    <ellipse cx={x + w / 2} cy={y + h / 2} rx={w / 2 - 1.4} ry={h / 2 - 1.4} {...line} opacity={0.6}/>
+                </g>
+            );
+        case "band":
+            return (
+                <g clipPath={c}>
+                    <rect x="0" y={y} width="40" height={h} fill={look.label}/>
+                    <rect x="0" y={y + 1.2} width="40" height="0.4" fill={look.ink} opacity={0.5}/>
+                    <rect x="0" y={y + h - 1.6} width="40" height="0.4" fill={look.ink} opacity={0.5}/>
+                </g>
+            );
+        case "black":
+            return (
+                <g clipPath={c}>
+                    <rect x={x} y={y} width={w} height={h} rx={1} fill={look.label}/>
+                    <rect x={x + 1.2} y={y + 1.2} width={w - 2.4} height={h - 2.4} rx={0.6} {...line} stroke={GOLD} opacity={0.9}/>
+                    <path d={`M${x + w / 2 - 3} ${y + 4.2}h6`} stroke={GOLD} strokeWidth={0.5}/>
+                </g>
+            );
+        case "tall":
+            return (
+                <g clipPath={c}>
+                    <rect x={x + 2} y={y} width={w - 4} height={h} fill={look.label}/>
+                    <rect x={x + 3} y={y + 1} width={w - 6} height={h - 2} {...line} opacity={0.35}/>
+                    <rect x={x + w / 2 - 1.8} y={y + h - 5.5} width="3.6" height="3.6" fill="#B0283C"/>
+                </g>
+            );
+        case "minimal":
+            return (
+                <g clipPath={c}>
+                    <rect x={x} y={y} width={w} height={h} rx={1} fill={look.label}/>
+                    <rect x={x + 3} y={y + 3} width={w - 6} height="0.4" fill={look.ink} opacity={0.6}/>
+                </g>
+            );
+        default: // classic: 두 줄 테두리 + 작은 문장
+            return (
+                <g clipPath={c}>
+                    <rect x={x} y={y} width={w} height={h} rx={1} fill={look.label}/>
+                    <rect x={x + 1.2} y={y + 1.2} width={w - 2.4} height={h - 2.4} {...line} opacity={0.55}/>
+                    <rect x={x + 1.9} y={y + 1.9} width={w - 3.8} height={h - 3.8} {...line} strokeWidth={0.2} opacity={0.45}/>
+                    <circle cx={x + w / 2} cy={y + 4.4} r="1.6" {...line} opacity={0.8}/>
+                </g>
+            );
+    }
+}
+
+/**
+ * 병 하나. 사진이 있으면 그 사진(라벨만 찍었든 병째 찍었든 가운데)을 라벨 자리에 붙이고,
+ * 없으면 종류에 맞게 꾸민 라벨에 이름을 작게 쓴다.
+ */
+export function Bottle({drink, className = ""}: {
+    drink: Pick<DrinkListItem, "id" | "name" | "category" | "subtype"> & {thumb_url?: string | null}; className?: string
+}) {
     const look = lookOf(drink.category, drink.subtype);
     const {shape} = look;
     const clip = `bottle-${drink.id}`;
     const {label} = shape;
+    const photo = drink.thumb_url;
+    const box = {
+        left: `${(label.x / 40) * 100}%`, width: `${(label.w / 40) * 100}%`,
+        top: `${(label.y / 120) * 100}%`, height: `${(label.h / 120) * 100}%`,
+    };
     return (
         <span className={`relative block ${className}`} style={{height: `${shape.height * 100}%`, aspectRatio: "40 / 120"}}>
             <svg viewBox="0 0 40 120" className="absolute inset-0 w-full h-full overflow-visible" aria-hidden>
@@ -129,21 +200,32 @@ export function Bottle({drink, className = ""}: {drink: Pick<DrinkListItem, "id"
                 </defs>
                 <path d={shape.path} fill={look.glass}/>
                 {look.liquid ? <rect x="0" y="34" width="40" height="86" fill={look.liquid} clipPath={`url(#${clip})`} opacity="0.92"/> : null}
-                {/* 유리 빛 */}
-                <rect x="7" y="40" width="4" height="72" rx="2" fill="#fff" opacity="0.22" clipPath={`url(#${clip})`}/>
-                <rect x="30" y="44" width="2" height="66" rx="1" fill="#000" opacity="0.18" clipPath={`url(#${clip})`}/>
                 <path d={shape.cap} fill={look.cap}/>
-                <rect x={label.x} y={label.y} width={label.w} height={label.h} rx={label.round ? label.w / 2.4 : 1.5}
-                      fill={look.label} clipPath={`url(#${clip})`}/>
+                {photo ? null : <LabelArt look={look} clip={clip}/>}
             </svg>
-            {/* 라벨 글씨 (HTML 이라 작은 글씨도 또렷하다) */}
-            <span className="absolute flex items-center justify-center text-center overflow-hidden px-[1px]"
-                  style={{
-                      left: `${(label.x / 40) * 100}%`, width: `${(label.w / 40) * 100}%`,
-                      top: `${(label.y / 120) * 100}%`, height: `${(label.h / 120) * 100}%`, color: look.ink,
-                  }}>
-                <span className="text-[7.5px] leading-[1.2] font-bold break-keep line-clamp-2 [overflow-wrap:anywhere]">{drink.name}</span>
-            </span>
+            {photo ? (
+                // 찍은 사진을 라벨로 (가운데를 라벨 크기로)
+                // 병째 찍은 사진도 가운데(라벨)가 보이게 조금 확대한다
+                <span className="absolute overflow-hidden rounded-[2px] shadow-[0_0_0_0.5px_rgba(0,0,0,.35)] bg-[#F3EADB]" style={box}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo} alt="" loading="lazy" className="w-full h-full object-cover scale-[1.45]"/>
+                </span>
+            ) : (
+                <span className={`absolute flex justify-center text-center overflow-hidden px-[2px]
+                                  ${look.style === "classic" ? "items-end pb-[12%]" : "items-center"}`}
+                      style={{...box, color: look.ink}}>
+                    <span className={`font-bold break-keep line-clamp-2 [overflow-wrap:anywhere] text-[6.5px] leading-[1.2]
+                                      ${look.style === "classic" || look.style === "black" ? "font-serif" : ""}`}>
+                        {drink.name}
+                    </span>
+                </span>
+            )}
+            {/* 유리 빛 (라벨·사진 위로도 살짝) */}
+            <svg viewBox="0 0 40 120" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden>
+                <defs><clipPath id={`${clip}-g`}><path d={shape.path}/></clipPath></defs>
+                <rect x="7" y="36" width="3.5" height="76" rx="1.75" fill="#fff" opacity="0.2" clipPath={`url(#${clip}-g)`}/>
+                <rect x="31" y="40" width="2" height="70" rx="1" fill="#000" opacity="0.2" clipPath={`url(#${clip}-g)`}/>
+            </svg>
         </span>
     );
 }
