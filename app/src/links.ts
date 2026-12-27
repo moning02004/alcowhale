@@ -48,7 +48,7 @@ export function routeRequest(url: string, base: string, signingIn = false): 'ins
 
 /**
  * 앱 주소(alcowhale://…) → 술고래 웹에서 열 경로. 호스트는 절대 받지 않는다 (다른 사이트를 열게 하지 않음).
- *  alcowhale://open → '/'(그냥 앱 열기) · alcowhale://restaurant/12 → '/restaurant/12' · alcowhale:///home?x=1 → '/home?x=1'
+ *  alcowhale://open → '/'(그냥 앱 열기) · alcowhale://drinks/12 → '/drinks/12' · alcowhale:///home?x=1 → '/home?x=1'
  */
 export function deepLinkPath(url: string, scheme = 'alcowhale'): string | null {
   const prefix = `${scheme}://`;

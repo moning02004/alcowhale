@@ -3,9 +3,9 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import Link from "next/link";
 import {useEffect, useMemo, useState} from "react";
-import {LuCheck, LuChevronDown, LuChevronLeft, LuChevronRight, LuRefreshCw, LuSearch, LuSparkles, LuX} from "react-icons/lu";
+import {LuCheck, LuChevronDown, LuChevronRight, LuRefreshCw, LuSearch, LuSparkles, LuX} from "react-icons/lu";
 import {DrinkThumb} from "@/components/drink_bits";
-import {Button, Card, Chip, Empty, Loading, SectionTitle, Spinner, inputClass} from "@/components/ui";
+import {Button, Card, Chip, Empty, Loading, PageHeader, SectionTitle, Spinner, inputClass} from "@/components/ui";
 import {api, toastError} from "@/lib/api";
 import {avgLabel, categoryOf, drinkSubtitle, priceRange, shortDate} from "@/lib/format";
 import {useCurrentGroup} from "@/lib/group";
@@ -36,13 +36,13 @@ export default function RecommendPage() {
     useEffect(() => { window.scrollTo(0, 0); }, [viewing]);
 
     return (
-        <div className="px-5 pt-[calc(env(safe-area-inset-top)+18px)]">
-            {viewing ? (
+        <div>
+            {viewing ? null : <PageHeader title="추천"/>}
+            <div className="px-5">            {viewing ? (
                 <RecommendationView id={viewing} onBack={() => setViewing(null)}/>
             ) : (
                 <>
-                    <h1 className="text-[26px] font-extrabold tracking-tight text-ink">추천</h1>
-                    <p className="mt-1 text-[13.5px] text-ink3">마신 술이나 원하는 맛을 고르면 좋아할 만한 술을 찾아 드려요</p>
+                    <p className="mt-4 text-[13.5px] text-ink3">마신 술이나 원하는 맛을 고르면 좋아할 만한 술을 찾아 드려요</p>
                     {!list ? <Loading/> : !list.enabled ? (
                         <Card className="mt-5">
                             <Empty title="AI 가 꺼져 있어요" desc="서버 설정(AI_PROVIDER)에서 AI 를 켜면 추천을 받을 수 있어요."/>
@@ -54,6 +54,7 @@ export default function RecommendPage() {
                     <div className="h-4"/>
                 </>
             )}
+            </div>
         </div>
     );
 }
@@ -179,7 +180,7 @@ function Picker({groupId, provider, filters, maxFlavors, onStarted}: {
                    placeholder="바라는 점 (선택) — 예: 5만원 이하, 선물용, 하이볼"/>
 
             {/* 고르고 나서 스크롤하지 않아도 누를 수 있게 하단 메뉴 바로 위에 붙인다 */}
-            <div className="sticky z-20 bottom-[calc(var(--bar-bottom)+64px)] -mx-5 px-5 pt-6 pb-2
+            <div className="sticky z-20 bottom-[calc(var(--safe-bottom)+62px)] -mx-5 px-5 pt-6 pb-2
                             bg-gradient-to-t from-bg via-bg/95 to-transparent">
                 {picked.length ? (
                     <div className="mb-2 flex gap-1.5 overflow-x-auto no-scrollbar">
@@ -228,12 +229,7 @@ function RecommendationView({id, onBack}: {id: number; onBack: () => void}) {
 
     return (
         <>
-            <header className="flex items-center h-12 -ml-2">
-                <button onClick={onBack} aria-label="추천으로"
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill">
-                    <LuChevronLeft size={24}/>
-                </button>
-            </header>
+            <PageHeader back={onBack} title="추천 결과" className="-mx-5 mb-4"/>
 
             {r ? (
                 <div className="mb-3 flex flex-wrap gap-1.5">

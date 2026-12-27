@@ -5,7 +5,7 @@ import Link from "next/link";
 import {LuCamera, LuChevronRight, LuPencilLine} from "react-icons/lu";
 import {RecordRow} from "@/components/drink_bits";
 import {GroupSwitcher} from "@/components/group_switcher";
-import {Card, Empty, Loading, SectionTitle} from "@/components/ui";
+import {Card, Empty, Loading, PageHeader, SectionTitle} from "@/components/ui";
 import {api} from "@/lib/api";
 import {monthLabel} from "@/lib/format";
 import {useCurrentGroup} from "@/lib/group";
@@ -19,14 +19,12 @@ export default function HomePage() {
     });
 
     return (
-        <div className="px-5 pt-[calc(env(safe-area-inset-top)+18px)]">
-            <header className="flex items-center justify-between h-12">
-                <GroupSwitcher/>
-            </header>
-
+        <div>
+            <PageHeader title={<GroupSwitcher/>}/>
+            <div className="px-5 pt-4">
             {isLoading || !data ? <Loading/> : (
                 <>
-                    <Link href="/stats" className="block mt-3 rounded-[28px] hero-card p-5 shadow-[0_20px_50px_-20px_rgba(142,31,58,.8)]">
+                    <Link href="/stats" className="block rounded-[28px] hero-card p-5 shadow-[0_20px_50px_-20px_rgba(142,31,58,.8)]">
                         <div className="flex items-center justify-between text-[13px] font-semibold text-ink2">
                             <span>{monthLabel(data.month)} 우리 술자리</span>
                             <LuChevronRight size={18}/>
@@ -70,6 +68,7 @@ export default function HomePage() {
                     </Card>
                 </>
             )}
+            </div>
         </div>
     );
 }

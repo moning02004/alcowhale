@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import {LuCheck, LuCopy, LuCrown, LuDownload, LuLogOut, LuPlus, LuRefreshCw, LuUserMinus} from "react-icons/lu";
 import {useAppDownloadUrl} from "@/components/app_download";
 import {GroupForms} from "@/components/group_forms";
-import {Button, Card, Field, SectionTitle, Sheet, inputClass} from "@/components/ui";
+import {Button, Card, Field, PageHeader, SectionTitle, Sheet, inputClass} from "@/components/ui";
 import {api, logout, toastError} from "@/lib/api";
 import {useAuth} from "@/lib/auth";
 import {switchGroup, useCurrentGroup, useGroups} from "@/lib/group";
@@ -91,9 +91,9 @@ export default function SettingsPage() {
     };
 
     return (
-        <div className="px-5 pt-[calc(env(safe-area-inset-top)+18px)]">
-            <h1 className="text-[24px] font-extrabold tracking-tight text-ink">설정</h1>
-
+        <div>
+            <PageHeader title="설정"/>
+            <div className="px-5">
             <SectionTitle>내 정보</SectionTitle>
             <Card className="p-5 flex flex-col gap-3">
                 {me ? <NameField key={me.name} me={me}/> : null}
@@ -197,15 +197,21 @@ export default function SettingsPage() {
                             toast(r === "latest" ? "최신 버전이에요" : r === "update" ? "새 버전을 받고 있어요" : "확인하지 못했어요");
                         }} className="text-accent-text font-semibold cursor-pointer">업데이트 확인</button>
                     </div>
-                ) : downloadUrl ? (
-                    <div className="flex justify-between items-center">
-                        <span className="text-ink3">안드로이드 앱</span>
-                        <a href={downloadUrl} className="text-accent-text font-semibold inline-flex items-center gap-1">
-                            <LuDownload size={15}/>앱 받기
-                        </a>
-                    </div>
                 ) : null}
             </Card>
+            {!app && downloadUrl ? (
+                <a href={downloadUrl}
+                   className="mt-4 flex items-center gap-3.5 rounded-3xl hero-card p-4 shadow-[0_16px_40px_-18px_rgba(142,31,58,.8)]
+                              active:scale-[0.99] transition-transform">
+                    <span className="w-12 h-12 rounded-2xl bg-accent text-on-accent flex items-center justify-center shrink-0">
+                        <LuDownload size={22}/>
+                    </span>
+                    <span className="flex-1 min-w-0">
+                        <span className="block text-[15px] font-bold text-ink">안드로이드 앱 받기</span>
+                        <span className="block text-[12.5px] text-ink2 mt-0.5">사진 찍기가 빠르고 새 버전도 알아서 받아요</span>
+                    </span>
+                </a>
+            ) : null}
 
             <Button variant="ghost" onClick={logout} className="w-full mt-6 mb-4 text-bad"><LuLogOut size={18}/>로그아웃</Button>
 
@@ -213,6 +219,7 @@ export default function SettingsPage() {
                 <GroupForms onDone={() => { setAddOpen(false); router.push("/home"); }}/>
             </Sheet>
             <PasswordSheet open={pwOpen} onClose={() => setPwOpen(false)}/>
+            </div>
         </div>
     );
 }

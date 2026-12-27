@@ -69,7 +69,7 @@ export default function DrinkPage() {
                     <LuPencil size={19}/>
                 </button>
             }/>
-            <div className="px-5">
+            <div className="px-5 pt-4">
                 <div className="flex gap-4 items-center">
                     {d.photo_url ? (
                         // eslint-disable-next-line @next/next/no-img-element

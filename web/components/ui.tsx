@@ -77,18 +77,30 @@ export function VerdictBadge({verdict}: {verdict: PriceVerdict}) {
     );
 }
 
-export function PageHeader({title, back, right}: {title?: ReactNode; back?: boolean | string; right?: ReactNode}) {
+/**
+ * 화면 위에 붙은 머리줄. 본문이 스크롤돼도 남고, 아래 선으로 본문과 나뉜다.
+ * back 이 있으면 뒤로 + 작은 제목, 없으면(탭 첫 화면) 큰 제목. title 에 요소(그룹 고르기 등)도 된다.
+ */
+export function PageHeader({title, back, right, className = ""}: {
+    title?: ReactNode; back?: boolean | string | (() => void); right?: ReactNode; className?: string
+}) {
     const router = useRouter();
     return (
-        <header className="sticky top-0 z-20 flex items-center gap-1 h-14 px-2 pt-[env(safe-area-inset-top)] bg-bg/85 backdrop-blur-md">
-            {back ? (
-                <button aria-label="뒤로" onClick={() => (typeof back === "string" ? router.push(back) : router.back())}
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-ink cursor-pointer sm:hover:bg-fill">
-                    <LuChevronLeft size={24}/>
-                </button>
-            ) : <span className="w-3"/>}
-            <h1 className="flex-1 min-w-0 truncate text-[17px] font-bold text-ink">{title}</h1>
-            {right}
+        <header className={`sticky top-0 z-20 bg-bg border-b border-line pt-[env(safe-area-inset-top)] ${className}`}>
+            <div className={`flex items-center gap-1 h-14 ${back ? "px-2" : "pl-5 pr-3"}`}>
+                {back ? (
+                    <button aria-label="뒤로" onClick={() => (typeof back === "function" ? back() : typeof back === "string" ? router.push(back) : router.back())}
+                            className="w-10 h-10 rounded-full flex items-center justify-center text-ink cursor-pointer sm:hover:bg-fill">
+                        <LuChevronLeft size={24}/>
+                    </button>
+                ) : null}
+                {typeof title === "string" || title === undefined ? (
+                    <h1 className={`flex-1 min-w-0 truncate text-ink ${back ? "text-[17px] font-bold" : "text-[21px] font-extrabold tracking-tight"}`}>
+                        {title}
+                    </h1>
+                ) : <div className="flex-1 min-w-0">{title}</div>}
+                {right}
+            </div>
         </header>
     );
 }

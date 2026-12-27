@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, TextInput, ToastAndroid, View,
 } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 
 import { deepLinkPath, isAuthStart, isTabRoot, normalizeAddress, routeRequest, sameOrigin, START_PATH } from './src/links';
@@ -43,7 +43,8 @@ type Colors = (typeof PALETTE)[Theme];
 
 export default function App() {
   return (
-    <SafeAreaProvider>
+    // initialWindowMetrics: 첫 화면부터 시스템 바 높이를 안다 (0 으로 시작하면 웹의 하단 메뉴가 소프트 버튼 밑으로 들어간다)
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <Root />
     </SafeAreaProvider>
   );
@@ -105,6 +106,10 @@ function pageSetup(bottom: number): string {
   })(); true;`;
 }
 
+/** 이미 열린 페이지의 시스템 바 높이를 고친다 (회전·내비게이션 방식이 바뀌거나 높이를 늦게 알았을 때) */
+const setBottom = (bottom: number) =>
+  `document.documentElement && document.documentElement.style.setProperty('--app-safe-bottom', '${Math.round(bottom)}px'); true;`;
+
 /** 앱 → 웹: window 'alcowhale-app' 이벤트 */
 const toWeb = (detail: object) => `window.dispatchEvent(new CustomEvent('alcowhale-app', { detail: ${JSON.stringify(detail)} })); true;`;
 
@@ -158,6 +163,11 @@ function Web({ base, c, bottom, update, onTheme, onChangeAddress }: {
 
   // 웹 → 앱 (술고래 웹 페이지가 보낸 것만)
   const { checkNow } = update;
+  const bottomRef = useRef(bottom);
+  useEffect(() => {
+    bottomRef.current = bottom;
+    web.current?.injectJavaScript(setBottom(bottom));
+  }, [bottom]);
   const onMessage = useCallback((e: { nativeEvent: { data: string; url: string } }) => {
     if (!sameOrigin(e.nativeEvent.url, base)) return;
     let msg: { type?: unknown; theme?: unknown };
@@ -189,7 +199,7 @@ function Web({ base, c, bottom, update, onTheme, onChangeAddress }: {
           return false;
         }}
         onNavigationStateChange={(s: WebViewNavigation) => { canBack.current = s.canGoBack; current.current = s.url; }}
-        onLoadEnd={() => { loaded.current = true; hideSplash(); }}
+        onLoadEnd={() => { loaded.current = true; web.current?.injectJavaScript(setBottom(bottomRef.current)); hideSplash(); }}
         onError={(e) => { hideSplash(); setFailed(e.nativeEvent.description || '연결하지 못했어요'); }}
         onHttpError={(e) => { if (e.nativeEvent.statusCode >= 500 && sameUrl(e.nativeEvent.url, uri)) setFailed(`서버 오류 (${e.nativeEvent.statusCode})`); }}
         onContentProcessDidTerminate={() => web.current?.reload()}

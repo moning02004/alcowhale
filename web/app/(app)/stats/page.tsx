@@ -6,7 +6,7 @@ import {useState} from "react";
 import {LuChevronLeft, LuChevronRight} from "react-icons/lu";
 import {MonthDots, ShareBars, TrendBars} from "@/components/charts";
 import {DrinkThumb} from "@/components/drink_bits";
-import {Card, Chip, Empty, Loading, SectionTitle} from "@/components/ui";
+import {Card, Chip, Empty, Loading, PageHeader, SectionTitle} from "@/components/ui";
 import {api} from "@/lib/api";
 import {avgLabel, drinkSubtitle, monthLabel, shiftMonth, todayKst, won} from "@/lib/format";
 import {useCurrentGroup} from "@/lib/group";
@@ -25,19 +25,20 @@ export default function StatsPage() {
     });
 
     return (
-        <div className="px-5 pt-[calc(env(safe-area-inset-top)+18px)]">
-            <div className="flex items-center justify-between">
-                <button aria-label="이전 달" onClick={() => setMonth(shiftMonth(month, -1))}
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill">
-                    <LuChevronLeft size={22}/>
-                </button>
-                <h1 className="text-[20px] font-extrabold tracking-tight text-ink">{monthLabel(month)}</h1>
-                <button aria-label="다음 달" disabled={month >= thisMonth} onClick={() => setMonth(shiftMonth(month, 1))}
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill disabled:opacity-25">
-                    <LuChevronRight size={22}/>
-                </button>
-            </div>
-            {members && members.length > 1 ? (
+        <div>
+            <PageHeader back="/home" title={`${monthLabel(month)} 통계`} right={
+                <div className="flex">
+                    <button aria-label="이전 달" onClick={() => setMonth(shiftMonth(month, -1))}
+                            className="w-10 h-10 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill">
+                        <LuChevronLeft size={22}/>
+                    </button>
+                    <button aria-label="다음 달" disabled={month >= thisMonth} onClick={() => setMonth(shiftMonth(month, 1))}
+                            className="w-10 h-10 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill disabled:opacity-25">
+                        <LuChevronRight size={22}/>
+                    </button>
+                </div>
+            }/>
+            <div className="px-5 pt-1">            {members && members.length > 1 ? (
                 <div className="mt-3 flex gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5">
                     <Chip active={user === null} onClick={() => setUser(null)}>모두</Chip>
                     {members.map((m) => <Chip key={m.user_id} active={user === m.user_id} onClick={() => setUser(m.user_id)}>{m.name}</Chip>)}
@@ -116,6 +117,7 @@ export default function StatsPage() {
                     <div className="h-4"/>
                 </>
             )}
+            </div>
         </div>
     );
 }

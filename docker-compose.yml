@@ -30,7 +30,7 @@ services:
     # 웹에는 비밀값을 주지 않는다. 앱 연결에 쓰는 값만
     environment:
       API_INTERNAL_URL: http://api:8000
-      APP_DOWNLOAD_URL: ${APP_DOWNLOAD_URL:-}
+      APP_DOWNLOAD_URL: ${APP_DOWNLOAD_URL:-https://github.com/moning02004/alcowhale/releases/download/app-latest/alcowhale.apk}
       ANDROID_PACKAGE: ${ANDROID_PACKAGE:-app.alcowhale}
       ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
     depends_on:
