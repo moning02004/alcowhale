@@ -1,0 +1,29 @@
+"use client";
+
+// 로그인 + 그룹이 있어야 보는 화면들. 그룹이 없으면 그룹 만들기·들어가기(/onboarding)로.
+import {usePathname, useRouter} from "next/navigation";
+import {type ReactNode, useEffect} from "react";
+import {BottomBar, BOTTOMBAR_SPACE} from "@/components/bottom_bar";
+import {Loading} from "@/components/ui";
+import {useCurrentGroup} from "@/lib/group";
+import {useRequireAuth} from "@/lib/use_require_auth";
+
+export default function AppLayout({children}: {children: ReactNode}) {
+    const authed = useRequireAuth();
+    const group = useCurrentGroup(authed);
+    const router = useRouter();
+    const pathname = usePathname();
+
+    useEffect(() => {
+        if (authed && group === null) router.replace("/onboarding");
+    }, [authed, group, router]);
+
+    if (!authed || !group) return <main className="mood flex-1 flex"><Loading/></main>;
+    const hideBar = pathname.startsWith("/record");
+    return (
+        <main className={`mood flex-1 ${hideBar ? "" : BOTTOMBAR_SPACE}`}>
+            <div className="w-full max-w-[560px] mx-auto">{children}</div>
+            {hideBar ? null : <BottomBar/>}
+        </main>
+    );
+}
