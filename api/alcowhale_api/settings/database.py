@@ -12,21 +12,28 @@ POSTGRES_SCHEMES = {"postgres", "postgresql", "pgsql"}
 POOL = {"min_size": 1, "max_size": 4}
 
 
+FORMAT = "postgres://사용자:비밀번호@호스트:5432/DB이름"
+
+
 def parse_database_url(url: str) -> dict:
+    """빠진 것이 있으면 무엇이 빠졌는지 말해 준다 (postgres://alcowhale 처럼 쓰면 alcowhale 이 호스트로 읽혀 엉뚱한 접속 오류가 난다)"""
     parts = urlsplit(url.strip())
     if parts.scheme not in POSTGRES_SCHEMES:
-        raise ImproperlyConfigured("DATABASE_URL 은 postgres://user:password@host:5432/db 형식이어야 합니다.")
-    if not parts.hostname:
-        raise ImproperlyConfigured("DATABASE_URL 에 호스트가 없습니다.")
+        raise ImproperlyConfigured(f"DATABASE_URL 은 {FORMAT} 형식이어야 합니다.")
+    missing = [label for label, ok in (("사용자", parts.username), ("호스트", parts.hostname),
+                                       ("DB이름", parts.path.lstrip("/"))) if not ok]
+    if missing:
+        raise ImproperlyConfigured(
+            f"DATABASE_URL 에 {'·'.join(missing)}이(가) 없습니다. {FORMAT} 형식으로 모두 적어 주세요 "
+            f"(비밀번호의 @ : / 는 %40 %3A %2F).")
     try:
         port = parts.port
     except ValueError:
         raise ImproperlyConfigured("DATABASE_URL 의 포트가 숫자가 아닙니다.") from None
-    name = unquote(parts.path.lstrip("/"))
     return {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": name or unquote(parts.username or ""),
-        "USER": unquote(parts.username or ""),
+        "NAME": unquote(parts.path.lstrip("/")),
+        "USER": unquote(parts.username),
         "PASSWORD": unquote(parts.password or ""),
         "HOST": parts.hostname,
         "PORT": str(port) if port else "",

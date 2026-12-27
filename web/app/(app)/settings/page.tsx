@@ -4,7 +4,8 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useRouter} from "next/navigation";
 import {type FormEvent, useState} from "react";
 import toast from "react-hot-toast";
-import {LuCheck, LuCopy, LuCrown, LuLogOut, LuPlus, LuRefreshCw, LuUserMinus} from "react-icons/lu";
+import {LuCheck, LuCopy, LuCrown, LuDownload, LuLogOut, LuPlus, LuRefreshCw, LuUserMinus} from "react-icons/lu";
+import {useAppDownloadUrl} from "@/components/app_download";
 import {GroupForms} from "@/components/group_forms";
 import {Button, Card, Field, SectionTitle, Sheet, inputClass} from "@/components/ui";
 import {api, logout, toastError} from "@/lib/api";
@@ -29,6 +30,7 @@ export default function SettingsPage() {
     const [newMember, setNewMember] = useState("");
     const [copied, setCopied] = useState(false);
     const app = typeof window !== "undefined" ? nativeApp() : null;
+    const downloadUrl = useAppDownloadUrl();
 
 
     const refresh = () => Promise.all([qc.invalidateQueries({queryKey: ["groups"]}), qc.invalidateQueries({queryKey: ["members"]})]);
@@ -194,6 +196,13 @@ export default function SettingsPage() {
                             const r = await checkAppUpdate();
                             toast(r === "latest" ? "최신 버전이에요" : r === "update" ? "새 버전을 받고 있어요" : "확인하지 못했어요");
                         }} className="text-accent-text font-semibold cursor-pointer">업데이트 확인</button>
+                    </div>
+                ) : downloadUrl ? (
+                    <div className="flex justify-between items-center">
+                        <span className="text-ink3">안드로이드 앱</span>
+                        <a href={downloadUrl} className="text-accent-text font-semibold inline-flex items-center gap-1">
+                            <LuDownload size={15}/>앱 받기
+                        </a>
                     </div>
                 ) : null}
             </Card>

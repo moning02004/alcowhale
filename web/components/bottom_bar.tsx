@@ -14,7 +14,7 @@ const ITEMS = [
 
 // 탭 첫 화면 (앱의 안드로이드 뒤로 규칙과 같게 — app/src/links.ts TAB_ROOTS)
 export const TAB_ROOTS = ITEMS.filter((i) => !i.floating).map((i) => i.path);
-export const BOTTOMBAR_SPACE = "pb-[calc(max(var(--safe-bottom),10px)+76px)]";
+export const BOTTOMBAR_SPACE = "pb-[calc(var(--bar-bottom)+76px)]";
 
 export function BottomBar() {
     const router = useRouter();
@@ -23,7 +23,7 @@ export function BottomBar() {
 
     return (
         <nav aria-label="메뉴"
-             className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-40px)] max-w-[520px] bottom-[max(var(--safe-bottom),10px)] z-30
+             className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-40px)] max-w-[520px] bottom-[var(--bar-bottom)] z-30
                         grid grid-cols-5 h-[58px] p-[5px] rounded-full night night-bar backdrop-blur-xl border border-line
                         shadow-[0_10px_30px_rgba(10,14,28,0.35)]">
             {ITEMS.map((item) => {

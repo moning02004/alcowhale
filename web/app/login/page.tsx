@@ -3,6 +3,7 @@
 import {useRouter} from "next/navigation";
 import {type FormEvent, useEffect, useState} from "react";
 import {LuKeyRound} from "react-icons/lu";
+import {AppDownloadLink} from "@/components/app_download";
 import {WhaleMark} from "@/components/brand";
 import {Button, Field, Loading, inputClass} from "@/components/ui";
 import {ApiError, api, refreshToken} from "@/lib/api";
@@ -130,6 +131,7 @@ export default function LoginPage() {
                         {mode === "login" ? "계정 만들기" : "이미 계정이 있어요"}
                     </button>
                 ) : null}
+                <AppDownloadLink/>
             </div>
         </main>
     );

@@ -320,3 +320,16 @@ class OpenAICompatTests(SimpleTestCase):
         self.assertEqual(model, "qwen3:32b")
         self.assertEqual(post.call_args.args[0], "http://ollama:11434/v1/chat/completions")
         self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
+
+
+class DatabaseUrlTests(SimpleTestCase):
+    def test_missing_parts_are_named(self):
+        from django.core.exceptions import ImproperlyConfigured
+
+        from alcowhale_api.settings.database import parse_database_url
+        with self.assertRaisesMessage(ImproperlyConfigured, "사용자·DB이름"):
+            parse_database_url("postgres://alcowhale")
+        d = parse_database_url("postgres://alcowhale:p%40ss@db.example.com:5432/alcowhale?sslmode=require")
+        self.assertEqual((d["USER"], d["PASSWORD"], d["HOST"], d["PORT"], d["NAME"]),
+                         ("alcowhale", "p@ss", "db.example.com", "5432", "alcowhale"))
+        self.assertEqual(d["OPTIONS"]["sslmode"], "require")
