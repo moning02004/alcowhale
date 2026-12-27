@@ -9,4 +9,6 @@ export const THEME_BOOT = `(function(){try{var c=localStorage.getItem("${THEME_K
     `var d=c==="dark"||(c==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);` +
     `var t=d?"dark":"light";document.documentElement.dataset.theme=t;` +
     `var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",t==="dark"?"${THEME_COLOR.dark}":"${THEME_COLOR.light}");` +
-    `}catch(e){document.documentElement.dataset.theme="light";}})();`;
+    `}catch(e){document.documentElement.dataset.theme="light";}` +
+    // 앱(술고래·투게더) 웹뷰 안: 앱이 상태바만큼 이미 내려 두므로 웹은 위 안전 영역을 또 비우지 않는다 (globals.css --safe-top)
+    `if(/\\b(AlcowhaleApp|TogetherApp)\\//.test(navigator.userAgent))document.documentElement.dataset.host="app";})();`;

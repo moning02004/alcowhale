@@ -45,7 +45,7 @@ export function WebUpdate() {
     if (!fresh) return null;
     return (
         <div role="status" className="fixed inset-x-0 z-50 flex justify-center px-4 pointer-events-none
-                                      top-[calc(env(safe-area-inset-top)+10px)]">
+                                      top-[calc(var(--safe-top)+10px)]">
             <div className="night pointer-events-auto flex items-center gap-3 pl-4 pr-1.5 py-1.5 rounded-full bg-surface border border-line
                             shadow-[0_10px_30px_rgba(10,14,28,.35)]">
                 <span className="text-[13.5px] font-semibold text-ink">새 버전이 나왔어요</span>

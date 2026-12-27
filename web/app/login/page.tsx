@@ -75,7 +75,7 @@ export default function LoginPage() {
 
     return (
         <main className="mood flex-1 flex flex-col">
-            <div className="w-full max-w-[420px] mx-auto px-6 pt-[calc(env(safe-area-inset-top)+64px)] pb-10 flex-1 flex flex-col">
+            <div className="w-full max-w-[420px] mx-auto px-6 pt-[calc(var(--safe-top)+64px)] pb-10 flex-1 flex flex-col">
                 <div className="text-center mb-10">
                     <div className="mx-auto w-20 h-20 rounded-[26px] hero-card flex items-center justify-center text-ink
                                     shadow-[0_18px_50px_-12px_rgba(142,31,58,.7)]">

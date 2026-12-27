@@ -10,6 +10,7 @@
 
   /* 화면 아래 시스템 바 높이. 브라우저는 env(), 술고래 앱은 웹뷰를 끝까지 그리고 --app-safe-bottom 을 넣어 준다 */
   --safe-bottom: max(env(safe-area-inset-bottom), var(--app-safe-bottom, 0px));
+  --safe-top: env(safe-area-inset-top, 0px);
 
   --bg: #F3EEE7;            /* 화면 바탕: 따뜻한 크림 (바 테이블 위 냅킨) */
   --surface: #FFFDFA;       /* 카드 */
@@ -165,3 +166,6 @@ input, select, textarea { font-size: 16px; } /* iOS 확대 막기 */
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
+
+/* 앱 웹뷰 안 (lib/theme_boot.ts): 앱이 이미 상태바 아래에 웹뷰를 두니 위 안전 영역은 0 */
+html[data-host="app"] { --safe-top: 0px; }

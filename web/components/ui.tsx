@@ -86,7 +86,7 @@ export function PageHeader({title, back, right, className = ""}: {
 }) {
     const router = useRouter();
     return (
-        <header className={`sticky top-0 z-20 top-bar pt-[env(safe-area-inset-top)] ${className}`}>
+        <header className={`sticky top-0 z-20 top-bar pt-[var(--safe-top)] ${className}`}>
             <div className={`flex items-center gap-1 h-12 ${back ? "px-1.5" : "pl-5 pr-3"}`}>
                 {back ? (
                     <button aria-label="뒤로" onClick={() => (typeof back === "function" ? back() : typeof back === "string" ? router.push(back) : router.back())}

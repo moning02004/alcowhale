@@ -22,7 +22,7 @@ export default function Onboarding() {
     if (!authed || !groups || groups.length) return <main className="mood flex-1 flex"><Loading/></main>;
     return (
         <main className="mood flex-1">
-            <div className="w-full max-w-[480px] mx-auto px-5 pt-[calc(env(safe-area-inset-top)+48px)] pb-12">
+            <div className="w-full max-w-[480px] mx-auto px-5 pt-[calc(var(--safe-top)+48px)] pb-12">
                 <WhaleMark size={44} className="text-ink"/>
                 <h1 className="mt-4 text-[26px] font-extrabold tracking-tight text-ink leading-tight">
                     {user?.name ? `${user.name}님, ` : ""}반가워요!<br/>함께 마실 그룹이 필요해요
