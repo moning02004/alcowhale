@@ -1,5 +1,6 @@
 "use client";
 
+import {Bottle, SHAPE_KEYS} from "@/components/cabinet";
 import {Chip, Field, inputClass} from "@/components/ui";
 import {CATEGORIES, SUBTYPES} from "@/lib/format";
 import type {DrinkFields} from "@/lib/types";
@@ -49,6 +50,23 @@ export function DrinkEditor({value, onChange, compact}: {value: DrinkFields; onC
             )}
             {compact ? null : (
                 <>
+                    <div>
+                        <span className="block text-[13px] font-semibold text-ink3 mb-1.5 px-1">술장에 놓일 병</span>
+                        <div className="night flex gap-1.5 overflow-x-auto no-scrollbar rounded-2xl p-2" style={{background: "linear-gradient(180deg, #5A341C, #2E1A0E)"}}>
+                            {["", ...SHAPE_KEYS].map((k) => {
+                                const active = (value.bottle?.shape ?? "") === k;
+                                return (
+                                    <button key={k || "auto"} type="button" aria-pressed={active} aria-label={k || "종류대로"}
+                                            onClick={() => set("bottle", k ? {...value.bottle, shape: k, src: "user"} : {})}
+                                            className={`shrink-0 w-11 h-[72px] rounded-xl flex flex-col items-center justify-end pb-1 cursor-pointer
+                                                        ${active ? "bg-white/20 ring-2 ring-[#F1E6CF]" : ""}`}>
+                                        <Bottle drink={{category: value.category, subtype: value.subtype, bottle: k ? {...value.bottle, shape: k} : {}}} className="!h-[52px]"/>
+                                        {k ? null : <span className="text-[9px] font-bold text-[#F1E6CF] mt-0.5">기본</span>}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
                     <div className="grid grid-cols-2 gap-3">
                         <Field label="생산자">
                             <input className={inputClass} value={value.producer} onChange={(e) => set("producer", e.target.value)}/>

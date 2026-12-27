@@ -38,9 +38,16 @@ def recommend(context: str, picked_names: list[str]) -> tuple[dict, str]:
     return result, model
 
 
+def read_bottle(images: list[bytes], name: str) -> dict:
+    """웹에서 찾은 병 사진들 → 다듬은 병 모양·색 ({} = 못 고름). 실패하면 AIError"""
+    from apps.drinks import bottle
+    raw, _model = _provider().read_bottle(images, name)
+    return bottle.clean(raw)
+
+
 def openai_compat_check() -> str:
     from apps.ai import openai_compat
     return openai_compat.check()
 
 
-__all__ = ["AIError", "analyze", "enabled", "openai_compat_check", "provider_label", "recommend"]
+__all__ = ["AIError", "analyze", "enabled", "openai_compat_check", "provider_label", "read_bottle", "recommend"]

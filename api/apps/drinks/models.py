@@ -53,6 +53,10 @@ class Drink(models.Model):
     market_price_high = models.PositiveIntegerField(null=True, blank=True)
     sources = models.JSONField(default=list, blank=True)             # [{title, url}] 웹 검색 출처
     label_photo = models.ForeignKey("Photo", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # 술장에 그릴 병 {shape, glass, cap, liquid, label} (bottle.py). 비면 종류에 맞는 기본 병
+    bottle = models.JSONField(default=dict, blank=True)
+    # 찍어서 바로 기록한 뒤 AI 가 아직 알아보는 중 (이름이 '알아보는 중…'인 임시 술)
+    pending = models.BooleanField(default=False)
     created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -71,16 +75,18 @@ class Drink(models.Model):
 
 
 class Record(models.Model):
-    """한 번 마신 기록"""
+    """한 병(한 번)을 마신 기록. 위스키처럼 오래 두고 마시면 drank_on(딴 날·처음 마신 날) ~ finished_on(다 마신 날, 선택)
+    기간이 되고, 마실 때마다 느낀 것은 RecordNote 로 날짜별로 쌓는다."""
     GOOD, OK, BAD = 1, 0, -1
-    RATINGS = [(GOOD, "최고"), (OK, "괜찮음"), (BAD, "영 아니었음")]
+    RATINGS = [(GOOD, "만족"), (OK, "보통"), (BAD, "실망")]
 
     group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="records")
     drink = models.ForeignKey(Drink, on_delete=models.CASCADE, related_name="records")
     user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="drink_records")
     drank_on = models.DateField(db_index=True)
+    finished_on = models.DateField(null=True, blank=True)   # 다 마신 날 (비면 아직 마시는 중 또는 한 번에 마심)
     rating = models.SmallIntegerField(choices=RATINGS, default=OK)
-    memo = models.TextField(blank=True)
+    memo = models.TextField(blank=True)   # 예전 한 줄 메모 (지금은 RecordNote 로 쓴다, 0004 가 옮김)
     purchase_price = models.PositiveIntegerField(null=True, blank=True)   # 원, 선택
     purchase_place = models.CharField(max_length=100, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -88,6 +94,18 @@ class Record(models.Model):
     class Meta:
         indexes = [models.Index(fields=["group", "drank_on"])]
         ordering = ["-drank_on", "-created_at"]
+
+
+class RecordNote(models.Model):
+    """마시면서 느낀 것 (날짜별). 예: 12-01 땄을 때 알코올이 독함 → 12-10 부드러워짐 → 1년 뒤 향이 날아가 아쉬움"""
+    record = models.ForeignKey(Record, on_delete=models.CASCADE, related_name="notes")
+    user = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    noted_on = models.DateField()
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["noted_on", "created_at"]
 
 
 class Photo(models.Model):
@@ -121,6 +139,8 @@ class Analysis(models.Model):
     result = models.JSONField(null=True, blank=True)
     error = models.CharField(max_length=300, blank=True)
     matched_drink = models.ForeignKey(Drink, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # 찍어서 바로 기록했으면 그 기록 (분석이 끝나면 이 기록의 술을 채우거나 같은 술로 옮긴다, jobs.apply_to_record)
+    record = models.ForeignKey("Record", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 

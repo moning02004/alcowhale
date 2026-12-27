@@ -64,6 +64,17 @@ def analyze(image: bytes, media_type: str) -> tuple[dict, list[dict], str]:
     return data, [], model
 
 
+def read_bottle(images: list[bytes], name: str) -> tuple[dict, str]:
+    """웹에서 찾은 병 사진들 → (병 모양·색, 모델)"""
+    from apps.drinks import bottle
+    prompt = bottle.INSTRUCTIONS.format(name=name).replace(
+        "결과는 반드시 record_bottle 도구 한 번으로 저장한다. 글로 따로 답하지 않는다.",
+        "결과는 아래 JSON 스키마에 맞는 JSON 객체 하나로만 답한다.") + "\nJSON 스키마:\n" + json.dumps(bottle.SCHEMA, ensure_ascii=False)
+    content = [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.standard_b64encode(b).decode()}}
+               for b in images]
+    return _chat(prompt, [*content, {"type": "text", "text": f"'{name}' 의 병을 골라 줘."}])
+
+
 def recommend(context: str) -> tuple[dict, list[dict], str]:
     data, model = _chat(RECOMMEND_PROMPT, context)
     return data, [], model

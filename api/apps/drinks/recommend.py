@@ -1,4 +1,4 @@
-"""추천받기: 고른 술(선택) + 원하는 맛 필터(선택, taste.py) + 우리 집 평가·메모 + 좋아한/별로였던 술을
+"""추천받기: 고른 술(선택) + 원하는 맛 필터(선택, taste.py) + 우리 집 평가·메모 + 만족한/실망한 술을
 글로 묶어 AI 에 넘기고, 뒤에서 돌린다. 고른 술과 필터 중 하나는 있어야 한다.
 
 AI 에는 술 이름·특징·평가·메모만 간다 (누가 마셨는지·산 값·사진은 보내지 않는다).
@@ -12,11 +12,11 @@ from django.utils import timezone
 
 from apps import ai
 from apps.drinks import jobs, taste
-from apps.drinks.models import CATEGORY_LABELS, Drink, Recommendation, Record
+from apps.drinks.models import CATEGORY_LABELS, Drink, Recommendation, Record, RecordNote
 
 log = logging.getLogger(__name__)
 MAX_PICK = 5
-RATING_WORD = {Record.GOOD: "최고", Record.OK: "괜찮음", Record.BAD: "별로"}
+RATING_WORD = {Record.GOOD: "만족", Record.OK: "보통", Record.BAD: "실망"}
 
 
 def _drinks_with_ratings(group_id: int):
@@ -48,15 +48,16 @@ def _line(d: Drink) -> str:
 def build_context(group_id: int, picked_ids: list[int], mode: str, note: str, taste_filter: dict | None = None) -> str:
     drinks = {d.id: d for d in _drinks_with_ratings(group_id)}
     lines = ["# 고른 술과 우리 집 평가"] if picked_ids else [
-        "# 고른 술 없음 — 아래 '바라는 맛'과 우리 집이 좋아한/별로였던 술을 보고 추천한다"]
+        "# 고른 술 없음 — 아래 '바라는 맛'과 우리 집이 만족한/실망한 술을 보고 추천한다"]
     for did in picked_ids:
         d = drinks[did]
         lines.append(f"- {_line(d)}")
-        lines.append(f"  우리 평가: {d.n}번 마심, 최고 {d.good}번, 별로 {d.bad}번")
-        memos = list(Record.objects.filter(drink=d).exclude(memo="").order_by("-drank_on")
-                     .values_list("rating", "memo")[:4])
-        for rating, memo in memos:
-            lines.append(f"  메모({RATING_WORD.get(rating, '')}): {memo.strip()[:150]}")
+        lines.append(f"  우리 평가: {d.n}번 마심, 만족 {d.good}번, 실망 {d.bad}번")
+        # 마시면서 남긴 메모 (날짜 순 — 딴 날부터 맛이 어떻게 바뀌었는지)
+        notes = list(RecordNote.objects.filter(record__drink=d).order_by("-noted_on")
+                     .values_list("record__rating", "noted_on", "text")[:6])
+        for rating, noted_on, text in reversed(notes):
+            lines.append(f"  메모({RATING_WORD.get(rating, '')}, {noted_on:%Y-%m-%d}): {text.strip()[:150]}")
 
     others = [d for did, d in drinks.items() if did not in picked_ids and d.n]
     loved = sorted([d for d in others if (d.avg or 0) >= 0.5], key=lambda d: (-(d.avg or 0), -d.n))[:8]
@@ -64,7 +65,7 @@ def build_context(group_id: int, picked_ids: list[int], mode: str, note: str, ta
     if loved:
         lines += ["", "# 우리 집이 좋아한 다른 술"] + [f"- {_line(d)}" for d in loved]
     if meh:
-        lines += ["", "# 우리 집에 별로였던 술 (이런 특징은 피하기)"] + [f"- {_line(d)}" for d in meh]
+        lines += ["", "# 우리 집이 실망한 술 (이런 특징은 피하기)"] + [f"- {_line(d)}" for d in meh]
 
     lines += ["", "# 이미 술장에 있는 술 (추천하지 않기)",
               ", ".join(d.name for d in list(drinks.values())[:200])]

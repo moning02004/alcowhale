@@ -183,6 +183,8 @@ ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "").strip() or "claude-opus-
 # Claude 가 정책상 거절하면 서버가 다른 모델로 이어서 답하게 한다. off 로 끈다
 ANTHROPIC_FALLBACKS = os.environ.get("ANTHROPIC_FALLBACKS", "default").strip().lower()
 AI_EFFORT = os.environ.get("AI_EFFORT", "medium").strip().lower()
+# 술장 병 모양을 웹 사진으로 찾기 (ddgs 이미지 검색 → 비전 모델). 테스트에서는 끈다
+BOTTLE_LOOKUP = os.environ.get("BOTTLE_LOOKUP", "0" if "test" in sys.argv else "1").strip() not in ("0", "false", "off")
 AI_WEB_SEARCH_MAX_USES = int(os.environ.get("AI_WEB_SEARCH_MAX_USES", "5"))
 AI_TIMEOUT_SECONDS = float(os.environ.get("AI_TIMEOUT_SECONDS", "180"))
 OPENAI_COMPAT_BASE_URL = os.environ.get("OPENAI_COMPAT_BASE_URL", "").strip().rstrip("/")

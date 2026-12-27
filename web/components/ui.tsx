@@ -86,19 +86,19 @@ export function PageHeader({title, back, right, className = ""}: {
 }) {
     const router = useRouter();
     return (
-        <header className={`sticky top-0 z-20 bg-bg border-b border-line pt-[env(safe-area-inset-top)] ${className}`}>
-            <div className={`flex items-center gap-1 h-14 ${back ? "px-2" : "pl-5 pr-3"}`}>
+        <header className={`sticky top-0 z-20 top-bar pt-[env(safe-area-inset-top)] ${className}`}>
+            <div className={`flex items-center gap-1 h-12 ${back ? "px-1.5" : "pl-5 pr-3"}`}>
                 {back ? (
                     <button aria-label="뒤로" onClick={() => (typeof back === "function" ? back() : typeof back === "string" ? router.push(back) : router.back())}
-                            className="w-10 h-10 rounded-full flex items-center justify-center text-ink cursor-pointer sm:hover:bg-fill">
-                        <LuChevronLeft size={24}/>
+                            className="w-9 h-9 rounded-full flex items-center justify-center text-ink cursor-pointer sm:hover:bg-fill">
+                        <LuChevronLeft size={22}/>
                     </button>
                 ) : null}
                 {typeof title === "string" || title === undefined ? (
-                    <h1 className={`flex-1 min-w-0 truncate text-ink ${back ? "text-[17px] font-bold" : "text-[21px] font-extrabold tracking-tight"}`}>
+                    <h1 className={`flex-1 min-w-0 truncate text-ink leading-none ${back ? "text-[16px] font-bold" : "text-[18px] font-extrabold tracking-tight"}`}>
                         {title}
                     </h1>
-                ) : <div className="flex-1 min-w-0">{title}</div>}
+                ) : <div className="flex-1 min-w-0 flex items-center">{title}</div>}
                 {right}
             </div>
         </header>

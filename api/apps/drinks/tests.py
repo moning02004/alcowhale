@@ -13,7 +13,7 @@ from rest_framework.test import APITestCase
 from apps.ai import anthropic_provider
 from apps.ai.schema import clean
 from apps.drinks import pricing
-from apps.drinks.models import Analysis, Drink, Record
+from apps.drinks.models import Analysis, Drink, Record, RecordNote
 from apps.groups.models import Group, Membership
 
 TMP = tempfile.mkdtemp()
@@ -22,7 +22,8 @@ WINE = {"is_drink": True, "name": "샤토 라그랑주 2018", "name_original": "
         "subtype": "레드 와인", "producer": "Château Lagrange", "country": "프랑스", "region": "보르도 생쥘리앵",
         "vintage": 2018, "age_years": None, "abv": 13.5, "volume_ml": 750, "ingredients": ["카베르네 소비뇽", "메를로"],
         "description": "생쥘리앵의 그랑 크뤼 클라세.", "tasting_notes": ["블랙커런트", "삼나무"], "food_pairing": ["스테이크"],
-        "serving": "16~18도", "market_price_krw_low": 90000, "market_price_krw_high": 120000, "confidence": "high"}
+        "serving": "16~18도", "market_price_krw_low": 90000, "market_price_krw_high": 120000, "confidence": "high",
+        "bottle": {"shape": "bordeaux", "glass": "#3b0f1e", "cap": "#7E1730", "liquid": None, "label": "white"}}
 
 
 def jpeg() -> io.BytesIO:
@@ -80,6 +81,71 @@ class RecordFlowTests(APITestCase):
         self.assertEqual(max(p["width"], p["height"]), 1600)
         self.assertEqual(self.client.get(p["url"]).status_code, 200)
         self.assertEqual(self.client.get(p["url"].replace("sig=", "sig=x")).status_code, 404)
+
+    def test_period_and_dated_notes(self):
+        r = self.client.post(f"/api/groups/{self.g.id}/records", {
+            "drink": {"name": "글렌피딕 12년", "category": "whisky"}, "drank_on": "2026-12-01", "rating": 0,
+            "memo": "알코올이 독하다"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        rec = r.json()
+        self.assertIsNone(rec["finished_on"])
+        self.assertEqual([(n["noted_on"], n["text"]) for n in rec["notes"]], [("2026-12-01", "알코올이 독하다")])
+        self.assertEqual(rec["memo"], "")
+
+        n = self.client.post(f"/api/records/{rec['id']}/notes", {"noted_on": "2026-12-10", "text": "부드러워졌다"}, format="json")
+        self.assertEqual(n.status_code, 201, n.content)
+        self.assertEqual(self.client.post(f"/api/records/{rec['id']}/notes", {"text": "  "}, format="json").status_code, 400)
+
+        # 다 마신 날 (딴 날보다 앞이면 안 된다)
+        bad = self.client.patch(f"/api/records/{rec['id']}", {"finished_on": "2026-11-30"}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        ok = self.client.patch(f"/api/records/{rec['id']}", {"finished_on": "2027-12-01", "rating": 1}, format="json").json()
+        self.assertEqual((ok["finished_on"], ok["rating"]), ("2027-12-01", 1))
+        self.assertEqual([x["text"] for x in ok["notes"]], ["알코올이 독하다", "부드러워졌다"])
+
+        # 다른 사람의 메모는 (관리자가 아니면) 못 지운다
+        self.client.force_authenticate(self.dad)
+        self.assertEqual(self.client.delete(f"/api/notes/{n.json()['id']}").status_code, 403)
+        self.client.force_authenticate(self.mom)
+        self.assertEqual(self.client.delete(f"/api/notes/{n.json()['id']}").status_code, 204)
+
+    def quick(self, result=None, error=None, rating=0):
+        p = self.upload()
+        kw = {"side_effect": error} if error else {"return_value": (result, [], "claude-opus-5-5")}
+        with mock.patch("apps.ai.anthropic_provider.analyze", **kw):
+            with self.captureOnCommitCallbacks(execute=True):
+                r = self.client.post(f"/api/groups/{self.g.id}/quick-records", {"photo_id": p["id"], "rating": rating}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        return r.json()
+
+    def test_quick_record_fills_drink_merges_and_deletes(self):
+        from apps.ai import AIError
+        from apps.drinks.models import Drink, Record
+
+        rec = self.quick(WINE, rating=1)
+        self.assertEqual(rec["drink"]["name"], "알아보는 중…")  # 응답은 분석 전
+        d = Drink.objects.get(id=rec["drink"]["id"])
+        self.assertFalse(d.pending)
+        self.assertEqual(d.name, WINE["name"])
+        self.assertEqual(Record.objects.get(id=rec["id"]).rating, 1)
+        self.assertEqual(d.bottle, {"shape": "bordeaux", "glass": "#3B0F1E", "cap": "#7E1730", "liquid": None, "src": "ai"})  # 이상한 색은 버림
+
+        # 같은 술을 또 찍으면 기록이 그 술로 옮겨지고 임시 술은 없어진다
+        rec2 = self.quick(WINE)
+        self.assertEqual(Record.objects.get(id=rec2["id"]).drink_id, d.id)
+        self.assertFalse(Drink.objects.filter(id=rec2["drink"]["id"]).exists())
+        self.assertEqual(Drink.objects.filter(group=self.g).count(), 1)
+
+        # 알아보지 못하면 '이름 모를 술'로 남는다. 잘못 찍었으면 지우면 술장에서도 빠진다
+        rec3 = self.quick(error=AIError("못 읽음"))
+        d3 = Drink.objects.get(id=rec3["drink"]["id"])
+        self.assertEqual((d3.name, d3.pending), ("이름 모를 술", False))
+        self.assertEqual(self.client.delete(f"/api/records/{rec3['id']}").status_code, 204)
+        self.assertFalse(Drink.objects.filter(id=d3.id).exists())
+
+        # 다른 기록이 있는 술의 기록을 지우면 술은 남는다
+        self.assertEqual(self.client.delete(f"/api/records/{rec2['id']}").status_code, 204)
+        self.assertTrue(Drink.objects.filter(id=d.id).exists())
 
     def test_analysis_then_record_then_reuse_drink(self):
         p = self.upload()
@@ -234,8 +300,9 @@ class RecommendationTests(APITestCase):
         self.fid = Drink.objects.create(group=self.g, name="글렌피딕 12년", category="whisky", subtype="싱글몰트 스카치",
                                         tasting_notes=["서양배"])
         self.lap = Drink.objects.create(group=self.g, name="라프로익 10년", category="whisky", subtype="아일라 싱글몰트")
-        Record.objects.create(group=self.g, drink=self.fid, user=self.mom, drank_on=date(2026, 12, 1), rating=1,
-                              memo="상큼해서 좋았다", purchase_price=52000)
+        rec = Record.objects.create(group=self.g, drink=self.fid, user=self.mom, drank_on=date(2026, 12, 1), rating=1,
+                                    purchase_price=52000)
+        RecordNote.objects.create(record=rec, user=self.mom, noted_on=date(2026, 12, 1), text="상큼해서 좋았다")
         Record.objects.create(group=self.g, drink=self.lap, user=self.mom, drank_on=date(2026, 12, 2), rating=-1)
 
     def test_recommend_flow_sends_taste_not_prices(self):
@@ -247,7 +314,7 @@ class RecommendationTests(APITestCase):
         context = m.call_args.args[0]
         self.assertIn("글렌피딕 12년", context)
         self.assertIn("상큼해서 좋았다", context)
-        self.assertIn("라프로익 10년", context.split("별로였던 술")[1])
+        self.assertIn("라프로익 10년", context.split("실망한 술")[1])
         self.assertIn("5만원 이하", context)
         self.assertNotIn("52000", context)
         self.assertNotIn("엄마", context)
@@ -320,6 +387,51 @@ class OpenAICompatTests(SimpleTestCase):
         self.assertEqual(model, "qwen3:32b")
         self.assertEqual(post.call_args.args[0], "http://ollama:11434/v1/chat/completions")
         self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
+
+
+class BottleLookupTests(APITestCase):
+    def setUp(self):
+        self.g = Group.objects.create(name="우리 집")
+        self.d = Drink.objects.create(group=self.g, name="로얄살루트 21년", name_original="Royal Salute 21", category="whisky",
+                                      bottle={"shape": "whisky_tall", "src": "ai"})
+
+    def _run(self, found, force=False):
+        from apps.drinks import bottle_lookup
+        with mock.patch.object(bottle_lookup, "search_thumbnails", return_value=["https://ts1.mm.bing.net/th?id=a"]) as s, \
+                mock.patch.object(bottle_lookup, "fetch_jpeg", return_value=b"jpg"), \
+                mock.patch("apps.ai.read_bottle", return_value=found) as rb:
+            bottle_lookup.run(self.d.id, force=force)
+        self.d.refresh_from_db()
+        return s, rb
+
+    def test_web_bottle_replaces_ai_guess_but_not_user_choice(self):
+        s, rb = self._run({"shape": "flagon", "glass": "#1F3A8A", "cap": "#C9A24A"})
+        s.assert_called_once_with("Royal Salute 21 bottle")
+        self.assertEqual(rb.call_args.args, ([b"jpg"], "Royal Salute 21"))
+        self.assertEqual(self.d.bottle, {"shape": "flagon", "glass": "#1F3A8A", "cap": "#C9A24A", "src": "web"})
+        _, rb = self._run({"shape": "round"})  # 이미 웹에서 찾았으면 다시 찾지 않음
+        rb.assert_not_called()
+        self.d.bottle = {"shape": "wax", "src": "user"}
+        self.d.save()
+        self._run({"shape": "round"}, force=True)  # 사람이 고른 병은 다시 찾아도 그대로
+        self.assertEqual(self.d.bottle["shape"], "wax")
+
+    def test_only_search_thumbnails_are_fetched(self):
+        from apps.drinks import bottle_lookup
+        rows = [{"thumbnail": "https://ts2.mm.bing.net/th?id=x"}, {"thumbnail": "http://ts2.mm.bing.net/th"},
+                {"thumbnail": "https://evil.example/th"}, {"thumbnail": "https://169.254.169.254/latest"}]
+        with mock.patch("ddgs.DDGS") as D:
+            D.return_value.images.return_value = rows  # 실패 없이 한 번에
+            self.assertEqual(bottle_lookup.search_thumbnails("x"), ["https://ts2.mm.bing.net/th?id=x"])
+
+
+class BottleTests(SimpleTestCase):
+    def test_clean_keeps_known_shape_and_hex_colors(self):
+        from apps.drinks import bottle
+        self.assertEqual(bottle.clean({"shape": "flagon", "glass": "#ffffff", "cap": "gold", "extra": 1}),
+                         {"shape": "flagon", "glass": "#FFFFFF"})
+        self.assertEqual(bottle.clean({"shape": "rocket"}), {})
+        self.assertEqual(bottle.clean(None), {})
 
 
 class DatabaseUrlTests(SimpleTestCase):

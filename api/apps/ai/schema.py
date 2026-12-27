@@ -1,4 +1,5 @@
 """AI 가 돌려주는 술 정보의 모양과 다듬기 (공급자와 상관없이 같다)."""
+from apps.drinks import bottle
 from apps.drinks.models import CATEGORY_KEYS
 
 INSTRUCTIONS = """너는 술 라벨 감별사다. 가족이 마신 술 사진을 보고 어떤 술인지 알아내 술장에 기록한다.
@@ -14,6 +15,8 @@ INSTRUCTIONS = """너는 술 라벨 감별사다. 가족이 마신 술 사진을
   위스키는 '싱글몰트 스카치'·'블렌디드 스카치'·'버번'·'라이'·'아이리시'·'재패니즈'·'기타 위스키' 중 하나를 우선 쓴다.
 - description: 이 술이 어떤 술인지 2~3문장. tasting_notes: 향·맛 키워드 3~6개. food_pairing: 어울리는 음식 2~5개.
 - market_price_krw_low/high: 한국 매장(마트·주류 판매점) 기준 750ml(또는 그 병 크기) 한 병 가격 범위(원). 찾지 못하면 null.
+- bottle: 이 제품의 실제 병 모양(목록에서 가장 가까운 것)과 몸통·마개·비치는 술·라벨 색(#RRGGBB).
+  라벨만 찍혀도 아는 제품이면 그 제품의 병으로 고른다 (예: 로얄살루트=flagon, 맥캘란=whisky_tall, 메이커스 마크=wax).
 - 확실하지 않은 칸은 null 이나 빈 값으로 두고, confidence 를 낮춘다. 사진에 술이 없으면 is_drink=false.
 """
 
@@ -42,11 +45,12 @@ DRINK_SCHEMA = {
         "serving": {"type": "string", "description": "마시는 온도·잔·방법 한 줄"},
         "market_price_krw_low": NULLABLE_INT,
         "market_price_krw_high": NULLABLE_INT,
+        "bottle": bottle.SCHEMA,
         "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
     },
     "required": ["is_drink", "name", "name_original", "category", "subtype", "producer", "country", "region",
                  "vintage", "age_years", "abv", "volume_ml", "ingredients", "description", "tasting_notes",
-                 "food_pairing", "serving", "market_price_krw_low", "market_price_krw_high", "confidence"],
+                 "food_pairing", "serving", "market_price_krw_low", "market_price_krw_high", "bottle", "confidence"],
     "additionalProperties": False,
 }
 
@@ -67,6 +71,11 @@ def _list(v, n: int = 8) -> list[str]:
     if not isinstance(v, list):
         return []
     return [s for s in (_s(x, 60) for x in v) if s][:n]
+
+
+def _bottle(raw) -> dict:
+    b = bottle.clean({**raw, "src": "ai"} if isinstance(raw, dict) else raw)
+    return b if b.get("shape") else {}
 
 
 def clean(raw: dict, sources: list[dict] | None = None) -> dict:
@@ -102,6 +111,7 @@ def clean(raw: dict, sources: list[dict] | None = None) -> dict:
         "serving": _s(raw.get("serving"), 300),
         "market_price_low": low,
         "market_price_high": high,
+        "bottle": _bottle(raw.get("bottle")),
         "confidence": raw.get("confidence") if raw.get("confidence") in ("high", "medium", "low") else "low",
         "sources": (sources or [])[:6],
     }
@@ -111,9 +121,9 @@ def clean(raw: dict, sources: list[dict] | None = None) -> dict:
 
 RECOMMEND_INSTRUCTIONS = """너는 가족의 술 취향을 아는 동네 바텐더다. 가족이 고른 술과 그 평가를 보고, 좋아할 만한 다른 술을 추천한다.
 
-1. 고른 술들의 공통점(종류·산지·품종·숙성·향과 맛)을 찾는다. 우리 평가(최고·괜찮음·별로)와 메모를 가장 중요하게 본다.
+1. 고른 술들의 공통점(종류·산지·품종·숙성·향과 맛)을 찾는다. 우리 평가(만족·보통·실망)와 메모를 가장 중요하게 본다.
    '바라는 맛'이 있으면 그 종류 안에서, 그 조건(당도·탄닌·피트·쓴맛·탄산·향 등)에 맞는 술만 고른다.
-2. 좋아한 술의 장점은 살리고, 별로였던 술의 특징은 피한다.
+2. 좋아한 술의 장점은 살리고, 실망한 술의 특징은 피한다.
 3. 한국에서 살 수 있는 술(마트·주류 판매점·백화점·면세점)로 4개를 추천한다. 이미 술장에 있는 술은 추천하지 않는다.
 4. 결과는 반드시 recommend_drinks 도구 한 번으로 저장한다. 글로 따로 답하지 않는다.
 

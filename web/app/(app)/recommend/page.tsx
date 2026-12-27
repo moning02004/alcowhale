@@ -180,7 +180,7 @@ function Picker({groupId, provider, filters, maxFlavors, onStarted}: {
                    placeholder="바라는 점 (선택) — 예: 5만원 이하, 선물용, 하이볼"/>
 
             {/* 고르고 나서 스크롤하지 않아도 누를 수 있게 하단 메뉴 바로 위에 붙인다 */}
-            <div className="sticky z-20 bottom-[calc(var(--safe-bottom)+62px)] -mx-5 px-5 pt-6 pb-2
+            <div className="sticky z-20 bottom-[calc(var(--safe-bottom)+8px+58px)] -mx-5 px-5 pt-6 pb-2
                             bg-gradient-to-t from-bg via-bg/95 to-transparent">
                 {picked.length ? (
                     <div className="mb-2 flex gap-1.5 overflow-x-auto no-scrollbar">

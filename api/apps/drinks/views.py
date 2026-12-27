@@ -10,14 +10,16 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps import ai
-from apps.drinks import jobs, recommend, stats, taste
-from apps.drinks.models import CATEGORY_KEYS, Analysis, Drink, Photo, Recommendation, Record, normalize_name
+from apps.drinks import bottle_lookup, jobs, recommend, stats, taste
+from apps.drinks.models import CATEGORY_KEYS, Analysis, Drink, Photo, Recommendation, Record, RecordNote, normalize_name
 from apps.drinks.serializers import (
     DrinkInput,
+    NoteInput,
     RecordInput,
     analysis_json,
     drink_brief,
     drink_json,
+    note_json,
     photo_json,
     record_json,
 )
@@ -54,7 +56,7 @@ def records_json(group_id: int, records) -> list[dict]:
 
 def record_queryset(group_id: int):
     return (Record.objects.filter(group_id=group_id)
-            .select_related("drink", "drink__label_photo", "user").prefetch_related("photos"))
+            .select_related("drink", "drink__label_photo", "user").prefetch_related("photos", "notes__user"))
 
 
 # ---- 사진 ----------------------------------------------------------------------
@@ -155,7 +157,22 @@ class DrinkListView(APIView):
         s = DrinkInput(data=request.data)
         s.is_valid(raise_exception=True)
         d = s.save(group_id=group_id, created_by=request.user)
+        bottle_lookup.queue(d.id)
         return Response(drink_json(d), status=201)
+
+
+class DrinkBottleView(APIView):
+    """웹에서 병 사진을 다시 찾아 병 모양·색을 읽는다 (뒤에서, 몇십 초). 다 되면 술 정보의 bottle 이 바뀐다"""
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "analysis"
+
+    def post(self, request, drink_id):
+        d = get_object_or_404(Drink, id=drink_id)
+        membership(request.user, d.group_id)
+        if not ai.enabled():
+            return Response({"detail": "AI 가 꺼져 있어 병을 찾을 수 없어요."}, status=400)
+        bottle_lookup.queue(d.id, force=True)
+        return Response({"queued": True}, status=202)
 
 
 class DrinkDetailView(APIView):
@@ -227,8 +244,9 @@ class RecordListView(APIView):
             drink = same.first()
             if drink is None:
                 drink = Drink.objects.create(group_id=group_id, created_by=request.user, **fields)
+                bottle_lookup.queue(drink.id)
             else:  # 이미 있는 술이면 비어 있던 칸만 채운다
-                changed = [k for k, val in fields.items() if val not in (None, "", []) and not getattr(drink, k)]
+                changed = [k for k, val in fields.items() if val not in (None, "", [], {}) and not getattr(drink, k)]
                 for k in changed:
                     setattr(drink, k, fields[k])
                 if changed:
@@ -241,10 +259,43 @@ class RecordListView(APIView):
             drink.save(update_fields=["label_photo"])
 
         r = Record.objects.create(group_id=group_id, drink=drink, user=request.user, drank_on=v["drank_on"],
-                                  rating=v["rating"], memo=v.get("memo", "").strip(),
+                                  finished_on=v.get("finished_on"), rating=v["rating"],
                                   purchase_price=v.get("purchase_price") or None,
                                   purchase_place=v.get("purchase_place", "").strip())
+        if v.get("memo", "").strip():  # 처음 메모는 딴 날의 메모로
+            RecordNote.objects.create(record=r, user=request.user, noted_on=v["drank_on"], text=v["memo"].strip())
         Photo.objects.filter(id__in=[p.id for p in photos]).update(record=r)
+        return Response(records_json(group_id, record_queryset(group_id).filter(id=r.id))[0], status=201)
+
+
+PENDING_NAME = "알아보는 중…"
+
+
+class QuickRecordView(APIView):
+    """찍어서 바로 기록: 사진 한 장으로 기록을 먼저 남기고, 어떤 술인지는 AI 가 뒤에서 알아내 채운다 (jobs.apply_to_record).
+    AI 가 꺼져 있으면 '이름 모를 술'로 남겨 사람이 고친다. 잘못 찍었으면 기록을 지우면 술장에서도 빠진다."""
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "analysis"
+
+    @transaction.atomic
+    def post(self, request, group_id):
+        membership(request.user, group_id)
+        photo = get_object_or_404(Photo, id=request.data.get("photo_id"), group_id=group_id, record__isnull=True)
+        try:
+            rating = int(request.data.get("rating", Record.OK))
+        except (TypeError, ValueError):
+            rating = Record.OK
+        if rating not in (Record.GOOD, Record.OK, Record.BAD):
+            rating = Record.OK
+        use_ai = ai.enabled()
+        drink = Drink.objects.create(group_id=group_id, created_by=request.user, label_photo=photo, category="other",
+                                     name=PENDING_NAME if use_ai else jobs.UNKNOWN_NAME, pending=use_ai)
+        r = Record.objects.create(group_id=group_id, drink=drink, user=request.user, drank_on=date.today(), rating=rating)
+        photo.record = r
+        photo.save(update_fields=["record"])
+        if use_ai:
+            a = Analysis.objects.create(group_id=group_id, photo=photo, requested_by=request.user, record=r)
+            transaction.on_commit(lambda: jobs.submit(a.id))
         return Response(records_json(group_id, record_queryset(group_id).filter(id=r.id))[0], status=201)
 
 
@@ -260,18 +311,51 @@ class RecordDetailView(APIView):
 
     def patch(self, request, record_id):
         r = self._get(request, record_id)
-        s = RecordInput(data={"drank_on": r.drank_on, "rating": r.rating, **request.data}, partial=True)
+        s = RecordInput(data={"drank_on": r.drank_on, "finished_on": r.finished_on, "rating": r.rating, **request.data},
+                        partial=True)
         s.is_valid(raise_exception=True)
-        for k in ("drank_on", "rating", "memo", "purchase_price", "purchase_place"):
+        for k in ("drank_on", "finished_on", "rating", "purchase_price", "purchase_place"):
             if k in s.validated_data:
                 setattr(r, k, s.validated_data[k])
         r.save()
         return Response(records_json(r.group_id, record_queryset(r.group_id).filter(id=r.id))[0])
 
+    @transaction.atomic
     def delete(self, request, record_id):
         r = self._get(request, record_id)
-        r.photos.exclude(id=r.drink.label_photo_id or 0).delete()
+        drink = r.drink
+        # 이 기록 하나로 술장에 들어온 술(라벨 사진이 이 기록의 사진)이면 술도 같이 뺀다 — 잘못 찍은 사진 지우기
+        only = not Record.objects.filter(drink=drink).exclude(id=r.id).exists()
+        own_label = drink.label_photo_id is not None and r.photos.filter(id=drink.label_photo_id).exists()
+        if only and (own_label or drink.pending):
+            r.photos.all().delete()
+            r.delete()
+            drink.delete()
+            return Response(status=204)
+        r.photos.exclude(id=drink.label_photo_id or 0).delete()
         r.delete()
+        return Response(status=204)
+
+
+class RecordNoteListView(APIView):
+    """마시면서 남기는 메모 (날짜별, 기본은 오늘)"""
+    def post(self, request, record_id):
+        r = get_object_or_404(Record, id=record_id)
+        membership(request.user, r.group_id)
+        s = NoteInput(data=request.data)
+        s.is_valid(raise_exception=True)
+        n = RecordNote.objects.create(record=r, user=request.user, text=s.validated_data["text"],
+                                      noted_on=s.validated_data.get("noted_on") or date.today())
+        return Response(note_json(n), status=201)
+
+
+class RecordNoteDetailView(APIView):
+    def delete(self, request, note_id):
+        n = get_object_or_404(RecordNote.objects.select_related("record"), id=note_id)
+        m = membership(request.user, n.record.group_id)
+        if n.user_id != request.user.id and m.role != m.OWNER:
+            return Response({"detail": "내가 쓴 메모만 지울 수 있어요."}, status=403)
+        n.delete()
         return Response(status=204)
 
 

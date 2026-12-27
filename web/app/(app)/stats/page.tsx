@@ -29,11 +29,11 @@ export default function StatsPage() {
             <PageHeader back="/home" title={`${monthLabel(month)} 통계`} right={
                 <div className="flex">
                     <button aria-label="이전 달" onClick={() => setMonth(shiftMonth(month, -1))}
-                            className="w-10 h-10 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill">
+                            className="w-9 h-9 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill">
                         <LuChevronLeft size={22}/>
                     </button>
                     <button aria-label="다음 달" disabled={month >= thisMonth} onClick={() => setMonth(shiftMonth(month, 1))}
-                            className="w-10 h-10 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill disabled:opacity-25">
+                            className="w-9 h-9 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill disabled:opacity-25">
                         <LuChevronRight size={22}/>
                     </button>
                 </div>
@@ -54,7 +54,7 @@ export default function StatsPage() {
                             <Big label="마신 횟수" value={`${s.total}번`}/>
                             <Big label="마신 날" value={`${s.drinking_days}일`}/>
                             <Big label="마신 술" value={`${s.distinct_drinks}종`}/>
-                            <Big label="최고였어요" value={`${s.good_count}번`} gold/>
+                            <Big label="만족했어요" value={`${s.good_count}번`} gold/>
                         </div>
                     </div>
 
@@ -147,7 +147,7 @@ function DrinkLine({d}: {d: Stats["best"][number]}) {
             <DrinkThumb url={d.thumb_url} category={d.category} size={44} rounded="rounded-xl"/>
             <div className="flex-1 min-w-0">
                 <p className="text-[14.5px] font-bold text-ink truncate">{d.name}</p>
-                <p className="text-[12px] text-ink3 truncate">{drinkSubtitle(d)} · {d.count}번{d.bad ? ` · 별로 ${d.bad}번` : ""}</p>
+                <p className="text-[12px] text-ink3 truncate">{drinkSubtitle(d)} · {d.count}번{d.bad ? ` · 실망 ${d.bad}번` : ""}</p>
             </div>
             {a ? <span className={`shrink-0 h-6 px-2 rounded-full text-[11.5px] font-bold inline-flex items-center ${a.tone}`}>{a.label}</span> : null}
         </Link>

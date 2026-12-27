@@ -30,7 +30,7 @@ export function DrinkThumb({url, category, size = 56, rounded = "rounded-2xl", f
 export function RecordRow({r, showDate = true}: {r: DrinkRecord; showDate?: boolean}) {
     const thumb = r.photos[0]?.thumb_url ?? r.drink.thumb_url;
     return (
-        <Link href={`/drinks/${r.drink.id}`}
+        <Link href={`/records/${r.id}`}
               className="flex gap-3.5 items-center px-5 py-3.5 border-b border-line/70 last:border-0 sm:hover:bg-surface-2 transition-colors">
             <DrinkThumb url={thumb} category={r.drink.category}/>
             <div className="flex-1 min-w-0">
@@ -40,6 +40,7 @@ export function RecordRow({r, showDate = true}: {r: DrinkRecord; showDate?: bool
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                     <RatingBadge rating={r.rating} size="sm"/>
+                    {!r.finished_on ? <span className="h-6 px-2 rounded-full bg-accent-soft text-accent-text text-[11.5px] font-bold inline-flex items-center">마시는 중</span> : null}
                     {r.purchase_price ? <span className="text-[12px] font-semibold text-gold">{won(r.purchase_price)}</span> : null}
                     {r.price_verdict ? <VerdictBadge verdict={r.price_verdict}/> : null}
                 </div>

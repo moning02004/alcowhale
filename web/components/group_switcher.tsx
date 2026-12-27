@@ -24,7 +24,7 @@ export function GroupSwitcher() {
     return (
         <>
             <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-ink cursor-pointer">
-                <span className="text-[19px] font-extrabold tracking-tight truncate max-w-[60vw]">{group.name}</span>
+                <span className="text-[18px] leading-none font-extrabold tracking-tight truncate max-w-[60vw]">{group.name}</span>
                 <LuChevronDown size={18} className="text-ink3"/>
             </button>
             <Sheet open={open} onClose={() => setOpen(false)} title="그룹 고르기">

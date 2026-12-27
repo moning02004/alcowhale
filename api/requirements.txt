@@ -16,3 +16,5 @@ anthropic>=2.20,<3
 # 통합 로그인(OIDC) id_token 서명 확인, IdP·로컬 모델 호출
 pyjwt[crypto]>=2.8,<3
 requests>=2.31,<3
+# 술장 병 모양: 웹 이미지 검색 (키 없음, 펭집사와 같은 방식)
+ddgs==9.16.1

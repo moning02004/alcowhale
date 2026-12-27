@@ -1,6 +1,6 @@
 "use client";
 
-// 사진 찍기 → (AI 가 라벨을 읽고 웹에서 정보 찾기) → 확인·고치기 → 오늘 마신 기록 (평가·산 값은 선택)
+// 사진 찍기 또는 술장에서 고르기 → (찍었으면 AI 가 알아보고, 술장에 있는 술이면 그 술을 꺼내 온다) → 기간·만족도·첫 메모
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useRouter, useSearchParams} from "next/navigation";
 import {type ChangeEvent, Suspense, useCallback, useEffect, useRef, useState} from "react";
@@ -12,7 +12,7 @@ import {DrinkInfo} from "@/components/drink_info";
 import {DrinkPicker} from "@/components/drink_picker";
 import {Button, Card, Field, Loading, PageHeader, Spinner, inputClass} from "@/components/ui";
 import {api, errorText, toastError} from "@/lib/api";
-import {RATINGS, drinkSubtitle, previewVerdict, priceRange, todayKst, verdictTone, won} from "@/lib/format";
+import {ONE_GO, RATINGS, drinkSubtitle, previewVerdict, priceRange, todayKst, verdictTone, won} from "@/lib/format";
 import {useCurrentGroup} from "@/lib/group";
 import {resizeToJpeg} from "@/lib/photo";
 import type {Analysis, AnalysisResult, DrinkBrief, DrinkDetail, DrinkFields, DrinkRecord, Photo, Rating} from "@/lib/types";
@@ -57,6 +57,7 @@ function RecordNew() {
     const steps = web ? ANALYZE_STEPS : LOCAL_STEPS;
 
     const [drankOn, setDrankOn] = useState(todayKst());
+    const [finished, setFinished] = useState<boolean | null>(null); // null = 술 종류로 (맥주·소주는 그날 다 마심)
     const [rating, setRating] = useState<Rating | null>(null);
     const [price, setPrice] = useState("");
     const [place, setPlace] = useState("");
@@ -146,6 +147,8 @@ function RecordNew() {
         }
     };
 
+    const category = choice?.kind === "new" ? choice.fields.category : choice?.drink.category;
+    const finishedNow = finished ?? ONE_GO.has(category ?? "");
     const marketLow = choice?.kind === "new" ? choice.fields.market_price_low : choice?.drink.market_price_low ?? null;
     const marketHigh = choice?.kind === "new" ? choice.fields.market_price_high : choice?.drink.market_price_high ?? null;
     const priceNum = price ? Number(price.replace(/\D/g, "")) || null : null;
@@ -162,12 +165,13 @@ function RecordNew() {
                 body: {
                     ...(choice.kind === "existing" ? {drink_id: choice.drink.id} : {drink: drinkPayload(choice.fields)}),
                     analysis_id: analysis?.id, photo_ids: photos.map((p) => p.id), drank_on: drankOn, rating,
+                    finished_on: finishedNow ? drankOn : null,
                     memo, purchase_price: priceNum, purchase_place: place,
                 },
             });
             await qc.invalidateQueries();
             toast.success(rec.price_verdict ? `기록했어요 · ${rec.price_verdict.message}` : "기록했어요", {duration: 4000});
-            router.replace(`/drinks/${rec.drink.id}`);
+            router.replace(`/records/${rec.id}`);
         } catch (err) {
             toastError(err);
             setSaving(false);
@@ -176,7 +180,7 @@ function RecordNew() {
 
     return (
         <div className="pb-[calc(var(--safe-bottom)+32px)]">
-            <PageHeader back="/home" title="오늘 마신 술"/>
+            <PageHeader back="/home" title="술 기록"/>
             <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onPick}/>
             <input ref={album} type="file" accept="image/*" hidden onChange={onPick}/>
             <input ref={more} type="file" accept="image/*" multiple hidden onChange={onMore}/>
@@ -192,19 +196,29 @@ function RecordNew() {
                             AI 가 어떤 술인지 알아보고<br/>{web ? "웹에서 특징과 보통 가격을 찾아 와요." : "특징과 보통 가격을 알려 드려요."}
                         </p>
                     </div>
-                    <div className="mt-4 grid gap-3">
-                        <Button onClick={() => camera.current?.click()} className="h-15"><LuCamera size={20}/>사진 찍기</Button>
-                        <Button variant="secondary" onClick={() => album.current?.click()}><LuImage size={19}/>앨범에서 고르기</Button>
-                        <div className="grid grid-cols-2 gap-3">
-                            <Button variant="ghost" className="bg-surface border border-line/60" onClick={() => setPicking(true)}>
-                                <LuWine size={18}/>술장에서 고르기
-                            </Button>
-                            <Button variant="ghost" className="bg-surface border border-line/60" onClick={() => {
-                                setChoice({kind: "new", fields: {...EMPTY_DRINK}});
-                                setEditing(true);
-                                setStage("form");
-                            }}><LuPencil size={17}/>직접 쓰기</Button>
-                        </div>
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                        <button onClick={() => camera.current?.click()}
+                                className="h-[120px] rounded-3xl bg-accent text-on-accent p-4 flex flex-col justify-between text-left cursor-pointer
+                                           shadow-[0_12px_30px_-12px_rgba(142,31,58,.9)] active:scale-[0.98] transition-transform">
+                            <LuCamera size={26}/>
+                            <span><span className="block text-[16px] font-extrabold">사진 찍기</span>
+                                <span className="block text-[12px] opacity-80 mt-0.5">술장에 있으면 꺼내 와요</span></span>
+                        </button>
+                        <button onClick={() => setPicking(true)}
+                                className="h-[120px] rounded-3xl bg-surface border border-line text-ink p-4 flex flex-col justify-between text-left cursor-pointer
+                                           active:scale-[0.98] transition-transform">
+                            <LuWine size={26} className="text-accent-text"/>
+                            <span><span className="block text-[16px] font-extrabold">술장에서 고르기</span>
+                                <span className="block text-[12px] text-ink3 mt-0.5">마시던 술 또 마실 때</span></span>
+                        </button>
+                    </div>
+                    <div className="mt-4 flex justify-center gap-5 text-[13px] font-semibold text-ink3">
+                        <button onClick={() => album.current?.click()} className="inline-flex items-center gap-1.5 cursor-pointer"><LuImage size={16}/>앨범에서</button>
+                        <button onClick={() => {
+                            setChoice({kind: "new", fields: {...EMPTY_DRINK}});
+                            setEditing(true);
+                            setStage("form");
+                        }} className="inline-flex items-center gap-1.5 cursor-pointer"><LuPencil size={15}/>직접 쓰기</button>
                     </div>
                 </div>
             ) : null}
@@ -265,6 +279,11 @@ function RecordNew() {
                         </div>
                     ) : null}
 
+                    {analysis?.matched_drink && choice.kind === "existing" ? (
+                        <div className="rounded-2xl bg-good-soft text-good px-4 py-3 text-[13.5px] font-semibold">
+                            술장에 있는 술이라 꺼내 왔어요
+                        </div>
+                    ) : null}
                     <DrinkSection choice={choice} setChoice={setChoice} editing={editing} setEditing={setEditing}
                                   analysis={analysis} onPickExisting={() => setPicking(true)}/>
 
@@ -283,10 +302,28 @@ function RecordNew() {
                                 ))}
                             </div>
                         </div>
-                        <Field label="마신 날">
-                            <input type="date" className={inputClass} value={drankOn} max={todayKst()}
-                                   onChange={(e) => setDrankOn(e.target.value)}/>
-                        </Field>
+                        <div>
+                            <span className="block text-[13px] font-semibold text-ink3 mb-2 px-1">기간</span>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                <label className="flex flex-col gap-1">
+                                    <span className="text-[12px] text-ink4 px-1">딴 날 · 마신 날</span>
+                                    <input type="date" className={inputClass} value={drankOn} max={todayKst()}
+                                           onChange={(e) => e.target.value && setDrankOn(e.target.value)}/>
+                                </label>
+                                <div className="flex flex-col gap-1">
+                                    <span className="text-[12px] text-ink4 px-1">다 마셨나요?</span>
+                                    <div className="grid grid-cols-2 gap-1 p-1 h-[52px] rounded-2xl bg-fill">
+                                        {([[true, "다 마심"], [false, "남았어요"]] as const).map(([v, label]) => (
+                                            <button key={label} onClick={() => setFinished(v)} aria-pressed={finishedNow === v}
+                                                    className={`rounded-xl text-[13px] font-bold cursor-pointer ${finishedNow === v ? "bg-surface text-ink shadow-sm" : "text-ink3"}`}>
+                                                {label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                            {!finishedNow ? <p className="mt-2 px-1 text-[12px] text-ink3">남은 술은 마실 때마다 기록에 메모를 더할 수 있어요.</p> : null}
+                        </div>
                         <div className="grid grid-cols-[1fr_0.9fr] gap-3">
                             <Field label="산 값 (선택)">
                                 <div className="relative">
@@ -306,9 +343,9 @@ function RecordNew() {
                                 {verdict ? verdict.message : `보통 ${priceRange(marketLow, marketHigh)}에 팔아요`}
                             </div>
                         ) : null}
-                        <Field label="한 줄 메모 (선택)">
+                        <Field label="마셔 보니 어때요? (선택)">
                             <textarea className={`${inputClass} h-20 py-3 resize-none`} value={memo} maxLength={1000}
-                                      onChange={(e) => setMemo(e.target.value)} placeholder="누구랑, 어떤 안주랑, 어땠는지"/>
+                                      onChange={(e) => setMemo(e.target.value)} placeholder="예: 처음 땄더니 알코올이 독해요"/>
                         </Field>
                     </Card>
 

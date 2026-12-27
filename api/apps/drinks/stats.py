@@ -57,7 +57,7 @@ def _verdicts(group_id: int, records) -> dict[int, dict]:
 
 
 def _drink_rows(records) -> list[dict]:
-    """술마다: 마신 횟수, 평균 만족도, 최고/별로 횟수"""
+    """술마다: 마신 횟수, 평균 만족도, 만족/실망 횟수"""
     by = defaultdict(list)
     for r in records:
         by[r.drink_id].append(r)

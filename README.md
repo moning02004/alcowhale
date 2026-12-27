@@ -69,6 +69,7 @@ AI 는 두 군데에 쓴다: 사진으로 술 알아보기, 추천(마신 술을
 | `ANTHROPIC_API_KEY` | 서버의 `.env` / 쿠버네티스 Secret 에만 넣는다. 웹·앱에는 들어가지 않는다 |
 | `ANTHROPIC_MODEL` | 기본 `claude-opus-5-5` |
 | `AI_EFFORT` | `low` · `medium`(기본) · `high` — 높을수록 정확하지만 느리고 비싸다 |
+| `BOTTLE_LOOKUP` | `1`(기본) — 술을 알아보면 웹에서 병 사진을 찾아 비전 모델이 병 모양·색만 읽어 술장에 그린다(사진은 저장 안 함). 이미 있는 술은 `python manage.py find_bottles` |
 | `AI_WEB_SEARCH_MAX_USES` | 한 번 분석에 웹 검색 최대 횟수 (기본 5) |
 | `ANTHROPIC_FALLBACKS` | `default`(기본): Claude 가 정책상 답을 거절하면 서버가 다른 모델로 이어서 답한다. `off` 로 끈다 |
 

@@ -8,11 +8,12 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import close_old_connections
+from django.db import close_old_connections, transaction
 from django.utils import timezone
 
 from apps import ai
-from apps.drinks.models import Analysis, Drink, normalize_name
+from apps.drinks import bottle_lookup
+from apps.drinks.models import Analysis, Drink, Record, normalize_name
 from apps.files import storage
 
 log = logging.getLogger(__name__)
@@ -25,11 +26,17 @@ def pool() -> ThreadPoolExecutor:
     return _pool
 
 
-def find_same_drink(group_id: int, result: dict) -> Drink | None:
+DRINK_FIELDS = ["name", "name_original", "category", "subtype", "producer", "country", "region", "vintage",
+                "age_years", "abv", "volume_ml", "ingredients", "description", "tasting_notes", "food_pairing",
+                "serving", "market_price_low", "market_price_high", "sources", "bottle"]
+UNKNOWN_NAME = "이름 모를 술"
+
+
+def find_same_drink(group_id: int, result: dict, exclude: int | None = None) -> Drink | None:
     keys = {normalize_name(result.get("name", "")), normalize_name(result.get("name_original", ""))} - {""}
     if not keys:
         return None
-    qs = Drink.objects.filter(group_id=group_id, normalized_name__in=keys)
+    qs = Drink.objects.filter(group_id=group_id, normalized_name__in=keys, pending=False).exclude(id=exclude)
     if result.get("vintage"):
         same_vintage = qs.filter(vintage=result["vintage"]).first()
         if same_vintage:
@@ -54,8 +61,45 @@ def run(analysis_id: int) -> None:
             a.status, a.error = Analysis.FAILED, "분석 중에 문제가 생겼어요. 다시 해 주세요."
         a.finished_at = timezone.now()
         a.save(update_fields=["status", "result", "model", "error", "matched_drink", "finished_at"])
+        if a.record_id:
+            apply_to_record(a)
     finally:
         close_old_connections()
+
+
+@transaction.atomic
+def apply_to_record(a: Analysis) -> None:
+    """찍어서 바로 기록한 술(임시)을 분석 결과로 채운다. 술장에 같은 술이 있으면 기록을 그 술로 옮기고 임시 술은 지운다.
+    알아보지 못했으면 '이름 모를 술'로 남겨 사람이 고치게 한다."""
+    r = Record.objects.select_related("drink").filter(id=a.record_id).first()
+    if r is None or not r.drink.pending:
+        return  # 그새 지웠거나 사람이 이미 고쳤다
+    temp = r.drink
+    result = a.result if a.status == Analysis.DONE and a.result and a.result.get("is_drink") else None
+    if result is None:
+        temp.name, temp.pending = UNKNOWN_NAME, False
+        temp.save(update_fields=["name", "pending"])
+        return
+    fields = {k: result[k] for k in DRINK_FIELDS if k in result}
+    same = find_same_drink(a.group_id, result, exclude=temp.id)
+    if same is None:
+        for k, v in fields.items():
+            setattr(temp, k, v)
+        temp.pending = False
+        temp.save()
+        bottle_lookup.queue(temp.id)
+        return
+    changed = [k for k, v in fields.items() if v not in (None, "", [], {}) and not getattr(same, k)]
+    for k in changed:
+        setattr(same, k, fields[k])
+    if same.label_photo_id is None:
+        same.label_photo_id = temp.label_photo_id
+        changed.append("label_photo")
+    if changed:
+        same.save()
+    Record.objects.filter(drink=temp).update(drink=same)
+    temp.delete()
+    bottle_lookup.queue(same.id)
 
 
 def submit(analysis_id: int) -> None:

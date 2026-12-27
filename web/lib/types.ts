@@ -12,9 +12,15 @@ export type Member = {user_id: number; username: string; name: string; role: "ow
 
 export type Photo = {id: number; url: string; thumb_url: string; width: number; height: number}
 
+/** 술장에 그릴 병: 모양(bottle.py 의 SHAPES)과 #RRGGBB 색. 비면 종류대로 그린다 */
+export type BottleLook = {shape?: string; glass?: string; cap?: string; liquid?: string | null; label?: string | null; src?: "ai" | "web" | "user"}
+
 export type DrinkBrief = {
     id: number; name: string; name_original: string; category: Category; category_label: string
     subtype: string; vintage: number | null; age_years: number | null; thumb_url: string | null
+    /** 찍어서 바로 기록한 뒤 AI 가 알아보는 중 */
+    pending?: boolean
+    bottle?: BottleLook
 }
 
 export type DrinkFields = {
@@ -23,6 +29,7 @@ export type DrinkFields = {
     volume_ml: number | null; ingredients: string[]; description: string; tasting_notes: string[]
     food_pairing: string[]; serving: string; market_price_low: number | null; market_price_high: number | null
     sources: {title: string; url: string}[]
+    bottle?: BottleLook
 }
 
 export type DrinkListItem = DrinkBrief & {
@@ -34,8 +41,14 @@ export type PriceVerdict = {
     level: "cheap" | "fair" | "pricey"; diff_pct: number; basis: "market" | "history"; reference: string; message: string
 }
 
+export type RecordNote = {id: number; noted_on: string; text: string; user: {id: number | null; name: string}; created_at: string}
+
 export type DrinkRecord = {
-    id: number; drank_on: string; rating: Rating; memo: string; purchase_price: number | null
+    id: number; drank_on: string
+    /** 다 마신 날. 없으면 아직 마시는 중 */
+    finished_on: string | null
+    notes: RecordNote[]
+    rating: Rating; memo: string; purchase_price: number | null
     purchase_place: string; price_verdict: PriceVerdict | null; user: {id: number | null; name: string}
     drink: DrinkBrief; photos: Photo[]; created_at: string
 }

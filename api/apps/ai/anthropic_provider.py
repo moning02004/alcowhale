@@ -59,6 +59,18 @@ def analyze(image: bytes, media_type: str) -> tuple[dict, list[dict], str]:
     return _run(INSTRUCTIONS, content, RECORD_TOOL, "이 사진")
 
 
+def read_bottle(images: list[bytes], name: str) -> tuple[dict, str]:
+    """웹에서 찾은 병 사진들 → (병 모양·색, 모델)"""
+    from apps.drinks import bottle
+    tool = {"name": "record_bottle", "description": "고른 병 모양과 색을 저장한다.", "strict": True, "input_schema": bottle.SCHEMA}
+    content = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                            "data": base64.standard_b64encode(b).decode()}} for b in images]
+    raw, _sources, model = _run(bottle.INSTRUCTIONS.format(name=name),
+                                [*content, {"type": "text", "text": f"'{name}' 의 병을 record_bottle 로 저장해 줘."}],
+                                tool, "병 사진")
+    return raw, model
+
+
 def recommend(context: str) -> tuple[dict, list[dict], str]:
     """(recommend_drinks 입력, 출처, 실제로 답한 모델)"""
     return _run(RECOMMEND_INSTRUCTIONS, context + "\n\n추천을 recommend_drinks 로 저장해 줘.", RECOMMEND_TOOL, "이 추천 요청")

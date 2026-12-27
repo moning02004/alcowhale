@@ -136,6 +136,13 @@ html, body {
 }
 
 /* 라이트의 하단 메뉴: 바 조명 색 그대로, 조금 비치게 */
+/* 위 머리줄: 화면에 고정된 배경(.mood)이 그대로 비친다. 아래로 지나가는 본문만 흐리게 */
+.top-bar {
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  backdrop-filter: blur(22px) saturate(1.2);
+}
+
 .night-bar { background: #0E1328; }
 
 input, select, textarea { font-size: 16px; } /* iOS 확대 막기 */

@@ -5,20 +5,43 @@ import Link from "next/link";
 import {useParams, useRouter} from "next/navigation";
 import {useState} from "react";
 import toast from "react-hot-toast";
-import {LuPencil, LuPlus, LuTrash2} from "react-icons/lu";
+import {LuChevronRight, LuPencil, LuPlus, LuSearch, LuTrash2} from "react-icons/lu";
+import {Bottle} from "@/components/cabinet";
 import {DrinkThumb} from "@/components/drink_bits";
 import {DrinkEditor, drinkPayload} from "@/components/drink_editor";
 import {DrinkInfo} from "@/components/drink_info";
-import {Button, Card, Loading, PageHeader, RatingBadge, SectionTitle, Sheet, VerdictBadge} from "@/components/ui";
+import {Button, Card, Loading, PageHeader, RatingBadge, SectionTitle, Sheet, Spinner, VerdictBadge} from "@/components/ui";
 import {api, toastError} from "@/lib/api";
-import {avgLabel, drinkSubtitle, shortDate, won} from "@/lib/format";
+import {avgLabel, drinkSubtitle, periodLabel, shortDate, won} from "@/lib/format";
 import type {DrinkDetail, DrinkFields} from "@/lib/types";
 
 export default function DrinkPage() {
     const {id} = useParams<{id: string}>();
     const router = useRouter();
     const qc = useQueryClient();
-    const {data: d, isLoading} = useQuery({queryKey: ["drink", id], queryFn: () => api<DrinkDetail>(`/drinks/${id}`)});
+    const [findingBottle, setFindingBottle] = useState<string | null>(null); // 찾기 전 병 (바뀌면 끝)
+    const {data: d, isLoading} = useQuery({
+        queryKey: ["drink", id],
+        queryFn: async () => {
+            const next = await api<DrinkDetail>(`/drinks/${id}`);
+            if (findingBottle && JSON.stringify(next.bottle ?? {}) !== findingBottle) { // 웹에서 찾은 병이 들어왔다
+                setFindingBottle(null);
+                void qc.invalidateQueries({queryKey: ["drinks"]});
+            }
+            return next;
+        },
+        refetchInterval: findingBottle ? 3000 : false,
+    });
+    const findBottle = async () => {
+        if (!d) return;
+        try {
+            await api(`/drinks/${d.id}/bottle`, {method: "POST"});
+            setFindingBottle(JSON.stringify(d.bottle ?? {}));
+            setTimeout(() => setFindingBottle(null), 90_000); // 못 찾으면 그대로
+        } catch (e) {
+            toastError(e);
+        }
+    };
     const [editing, setEditing] = useState<DrinkFields | null>(null);
     const [busy, setBusy] = useState(false);
 
@@ -56,6 +79,7 @@ export default function DrinkPage() {
         try {
             await api(`/records/${recordId}`, {method: "DELETE"});
             await qc.invalidateQueries();
+            if (d.record_count <= 1) router.replace("/drinks"); // 마지막 기록이면 술도 술장에서 빠진다
         } catch (e) {
             toastError(e);
         }
@@ -65,7 +89,7 @@ export default function DrinkPage() {
         <div>
             <PageHeader back title="" right={
                 <button aria-label="고치기" onClick={() => setEditing({...d})}
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill">
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-ink2 cursor-pointer sm:hover:bg-fill">
                     <LuPencil size={19}/>
                 </button>
             }/>
@@ -95,6 +119,19 @@ export default function DrinkPage() {
                 </Button>
 
                 <SectionTitle>이런 술이에요</SectionTitle>
+                <div className="night mb-3 flex items-center gap-4 rounded-3xl px-4 py-3" style={{background: "linear-gradient(180deg, #5A341C, #2E1A0E)"}}>
+                    <span className="h-[84px] flex items-end"><Bottle drink={d}/></span>
+                    <span className="flex-1 min-w-0">
+                        <span className="block text-[13px] font-bold text-[#F1E6CF]">술장의 병</span>
+                        <span className="block text-[12px] text-[#F1E6CF]/70 mt-0.5">
+                            {d.bottle?.src === "web" ? "웹에서 찾은 병 사진을 보고 그렸어요" : d.bottle?.src === "user" ? "직접 고른 병이에요" : findingBottle ? "웹에서 병 사진을 찾고 있어요…" : "술 종류에 맞춘 병이에요"}
+                        </span>
+                    </span>
+                    <button onClick={() => void findBottle()} disabled={!!findingBottle}
+                            className="shrink-0 h-9 px-3 rounded-full bg-[#F1E6CF] text-[#3A2414] text-[12.5px] font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1">
+                        {findingBottle ? <Spinner/> : <LuSearch size={14}/>}웹에서 찾기
+                    </button>
+                </div>
                 <Card className="p-5"><DrinkInfo d={d}/>{!d.description && !d.tasting_notes.length ? <p className="text-[13px] text-ink3">아직 정보가 없어요. 고치기로 적어 둘 수 있어요.</p> : null}</Card>
 
                 <SectionTitle>우리가 마신 기록</SectionTitle>
@@ -102,7 +139,9 @@ export default function DrinkPage() {
                     {d.records.map((r) => (
                         <div key={r.id} className="px-5 py-3.5 border-b border-line/70 last:border-0">
                             <div className="flex items-center justify-between gap-2">
-                                <p className="text-[13.5px] font-semibold text-ink">{shortDate(r.drank_on)} · {r.user.name}</p>
+                                <Link href={`/records/${r.id}`} className="text-[13.5px] font-semibold text-ink inline-flex items-center gap-1">
+                                    {periodLabel(r.drank_on, r.finished_on)} · {r.user.name}<LuChevronRight size={15} className="text-ink4"/>
+                                </Link>
                                 <button aria-label="기록 지우기" onClick={() => removeRecord(r.id)} className="text-ink4 cursor-pointer p-1">
                                     <LuTrash2 size={15}/>
                                 </button>
@@ -114,7 +153,13 @@ export default function DrinkPage() {
                                 {r.price_verdict ? <VerdictBadge verdict={r.price_verdict}/> : null}
                             </div>
                             {r.price_verdict ? <p className="text-[12px] text-ink3 mt-1">{r.price_verdict.message}</p> : null}
-                            {r.memo ? <p className="text-[13.5px] text-ink2 mt-2 leading-relaxed whitespace-pre-line">{r.memo}</p> : null}
+                            {r.notes.length ? (
+                                <Link href={`/records/${r.id}`} className="block mt-2 text-[13.5px] text-ink2 leading-relaxed">
+                                    <span className="text-ink4">{shortDate(r.notes[r.notes.length - 1].noted_on)} · </span>
+                                    {r.notes[r.notes.length - 1].text}
+                                    {r.notes.length > 1 ? <span className="text-accent-text font-semibold"> · 메모 {r.notes.length}개</span> : null}
+                                </Link>
+                            ) : null}
                             {r.photos.length ? (
                                 <div className="flex gap-2 mt-2.5 overflow-x-auto no-scrollbar">
                                     {r.photos.map((p) => (

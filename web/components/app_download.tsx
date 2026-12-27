@@ -1,16 +1,15 @@
 "use client";
 
-// 웹(브라우저)에서 안드로이드 앱 APK 받기. 술고래 앱 안·투게더 웹뷰·아이폰에서는 보이지 않는다.
+// 웹(브라우저·투게더 연결 앱)에서 안드로이드 앱 APK 받기. 술고래 앱 안과 아이폰에서는 보이지 않는다.
 // 주소는 /config.json 의 appDownloadUrl (기본: GitHub 'app-latest' 릴리스의 alcowhale.apk)
 import {useEffect, useState} from "react";
 import {LuDownload} from "react-icons/lu";
 import {inOwnApp} from "@/lib/native";
-import {inTogetherApp} from "@/lib/sso_auto";
 
 export function useAppDownloadUrl(): string | null {
     const [url, setUrl] = useState<string | null>(null);
     useEffect(() => {
-        if (inOwnApp() || inTogetherApp() || /iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
+        if (inOwnApp() || /iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
         fetch("/config.json").then((r) => r.json()).then((c: {appDownloadUrl?: string}) => setUrl(c.appDownloadUrl || null))
             .catch(() => null);
     }, []);

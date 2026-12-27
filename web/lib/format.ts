@@ -22,11 +22,11 @@ export const SUBTYPES: Partial<Record<Category, string[]>> = {
 };
 
 export const RATINGS: {value: Rating; label: string; emoji: string; tone: string}[] = [
-    {value: 1, label: "최고", emoji: "😍", tone: "bg-good-soft text-good"},
-    {value: 0, label: "괜찮음", emoji: "🙂", tone: "bg-ok-soft text-ok"},
-    {value: -1, label: "영 아니었음", emoji: "😖", tone: "bg-bad-soft text-bad"},
+    {value: -1, label: "실망", emoji: "😞", tone: "bg-bad-soft text-bad"},
+    {value: 0, label: "보통", emoji: "🙂", tone: "bg-ok-soft text-ok"},
+    {value: 1, label: "만족", emoji: "😊", tone: "bg-good-soft text-good"},
 ];
-export const ratingOf = (r: Rating) => RATINGS.find((x) => x.value === r) ?? RATINGS[1];
+export const ratingOf = (r: Rating) => RATINGS.find((x) => x.value === r) ?? RATINGS[1]; // 순서: 실망 · 보통 · 만족
 
 /** 평균 만족도(-1~1)를 한 마디로 */
 export function avgLabel(avg: number | null): {label: string; tone: string} | null {
@@ -35,7 +35,7 @@ export function avgLabel(avg: number | null): {label: string; tone: string} | nu
     if (avg >= 0.2) return {label: "좋음", tone: "bg-good-soft text-good"};
     if (avg > -0.2) return {label: "무난", tone: "bg-ok-soft text-ok"};
     if (avg > -0.6) return {label: "아쉬움", tone: "bg-bad-soft text-bad"};
-    return {label: "별로", tone: "bg-bad-soft text-bad"};
+    return {label: "실망", tone: "bg-bad-soft text-bad"};
 }
 
 export function won(n: number | null | undefined): string {
@@ -78,6 +78,24 @@ export function shortDate(iso: string): string {
     const day = new Date(`${iso}T00:00:00+09:00`).toLocaleDateString("ko-KR", {weekday: "short", timeZone: "Asia/Seoul"});
     return `${m}월 ${d}일 ${day}`;
 }
+
+/** 기록 기간: '12월 1일 월' · '12월 1일 ~ 12월 10일' · '12월 1일부터 마시는 중' */
+export function periodLabel(start: string, end: string | null): string {
+    if (!end) return `${shortDate(start)}부터 마시는 중`;
+    if (end === start) return shortDate(start);
+    const [y1, m1, d1] = start.split("-").map(Number);
+    const [y2, m2, d2] = end.split("-").map(Number);
+    return `${y1 !== y2 ? `${y1}년 ` : ""}${m1}월 ${d1}일 ~ ${y1 !== y2 ? `${y2}년 ` : ""}${m2}월 ${d2}일`;
+}
+
+/** 딴 날부터 며칠째 (딴 날 = 1일째) */
+export function dayIndex(start: string, day: string): number {
+    const ms = new Date(`${day}T00:00:00Z`).getTime() - new Date(`${start}T00:00:00Z`).getTime();
+    return Math.round(ms / 86_400_000) + 1;
+}
+
+/** 한 번에 마시는 술(맥주·소주·막걸리·칵테일)은 '그날 다 마심'이 기본, 나머지는 '아직 남았어요' */
+export const ONE_GO = new Set(["beer", "soju", "cocktail"]);
 
 export function monthLabel(ym: string): string {
     const [y, m] = ym.split("-").map(Number);
