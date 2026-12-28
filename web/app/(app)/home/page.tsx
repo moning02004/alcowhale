@@ -58,7 +58,7 @@ export default function HomePage() {
                         <p className="mt-3 text-[12.5px] text-ink3 px-1">AI 분석이 꺼져 있어 사진은 기록으로만 남아요.</p>
                     ) : null}
 
-                    <SectionTitle right={<Link href="/drinks" className="text-[12.5px] text-ink3">술장 보기</Link>}>
+                    <SectionTitle right={<Link href="/drinks" className="text-[12.5px] text-ink3">캐비넷 보기</Link>}>
                         최근 기록
                     </SectionTitle>
                     <Card className="overflow-hidden">

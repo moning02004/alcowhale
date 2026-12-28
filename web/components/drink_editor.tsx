@@ -1,6 +1,6 @@
 "use client";
 
-import {Bottle, SHAPE_KEYS} from "@/components/cabinet";
+import {Bottle, SHAPE_KEYS, tagName} from "@/components/cabinet";
 import {Chip, Field, inputClass} from "@/components/ui";
 import {CATEGORIES, SUBTYPES} from "@/lib/format";
 import type {DrinkFields} from "@/lib/types";
@@ -23,6 +23,12 @@ export function DrinkEditor({value, onChange, compact}: {value: DrinkFields; onC
                 <input className={inputClass} value={value.name} onChange={(e) => set("name", e.target.value)}
                        placeholder="예: 글렌피딕 12년" required maxLength={200}/>
             </Field>
+            {compact ? null : (
+                <Field label="이름표 (캐비넷 선반에 보이는 짧은 이름)">
+                    <input className={inputClass} value={value.short_name ?? ""} maxLength={30} placeholder={tagName(value)}
+                           onChange={(e) => set("short_name", e.target.value)}/>
+                </Field>
+            )}
             <div>
                 <span className="block text-[13px] font-semibold text-ink3 mb-1.5 px-1">종류</span>
                 <div className="flex flex-wrap gap-1.5">
@@ -51,7 +57,7 @@ export function DrinkEditor({value, onChange, compact}: {value: DrinkFields; onC
             {compact ? null : (
                 <>
                     <div>
-                        <span className="block text-[13px] font-semibold text-ink3 mb-1.5 px-1">술장에 놓일 병</span>
+                        <span className="block text-[13px] font-semibold text-ink3 mb-1.5 px-1">캐비넷에 놓일 병</span>
                         <div className="night flex gap-1.5 overflow-x-auto no-scrollbar rounded-2xl p-2" style={{background: "linear-gradient(180deg, #5A341C, #2E1A0E)"}}>
                             {["", ...SHAPE_KEYS].map((k) => {
                                 const active = (value.bottle?.shape ?? "") === k;

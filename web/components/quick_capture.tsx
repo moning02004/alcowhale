@@ -1,158 +1,197 @@
 "use client";
 
-// 술장에서 '찍어서 바로 꽂기': 사진 한 장이면 기록이 바로 남고, 어떤 술인지는 AI 가 뒤에서 알아내 채운다.
-// 방금 찍은 것은 카드로 보여 만족도를 고르거나, 잘못 찍었으면 바로 지울 수 있다.
-// (api: POST /groups/:id/quick-records, 기록을 지우면 그 사진으로 들어온 술도 술장에서 빠진다)
-import {useQueryClient} from "@tanstack/react-query";
+// 캐비넷에 찍어서 넣기: 캐비넷 오른쪽 아래 + 로 찍으면 기록이 바로 남고, 어떤 술인지·병 모양은 서버가 뒤에서 알아낸다.
+// 진행(올리는 중 → 알아보는 중 → 웹에서 병 찾는 중 → 추가했어요)은 서버(GET /groups/:id/captures)에 있어서
+// 다른 화면으로 가거나 앱을 꺼도 이어 가고, 다시 열면 어느 화면에서든 아래 카드로 보인다. 넣는 동안에는 하나 더 넣을 수 없다.
+// 다 되면 투게더 푸시로도 알려 준다 (api/apps/sso/together.py).
+import {useQuery, useQueryClient} from "@tanstack/react-query";
+import Link from "next/link";
+import {usePathname} from "next/navigation";
 import {useEffect, useRef, useState} from "react";
 import toast from "react-hot-toast";
-import {LuCamera, LuTrash2, LuX} from "react-icons/lu";
+import {LuCheck, LuPlus, LuTrash2, LuX} from "react-icons/lu";
+import {create} from "zustand";
+import {Bottle} from "@/components/cabinet";
 import {Spinner} from "@/components/ui";
 import {api, toastError} from "@/lib/api";
 import {RATINGS} from "@/lib/format";
+import {useCurrentGroup} from "@/lib/group";
 import {resizeToJpeg} from "@/lib/photo";
-import type {DrinkRecord, Photo, Rating} from "@/lib/types";
+import type {Capture, Photo, Rating} from "@/lib/types";
 
-const KEY = "alcowhale-quick";
+/** 올리는 중(서버에 아직 없음)만 앱 안에 둔다 */
+const useUploading = create<{preview: string | null; set: (p: string | null) => void}>((set) => ({
+    preview: null,
+    set: (preview) => set({preview}),
+}));
 
-function load(groupId: number): DrinkRecord[] {
+const DISMISSED = "alcowhale-captures-seen";
+function seen(): number[] {
     try {
-        const all = JSON.parse(sessionStorage.getItem(KEY) || "{}") as Record<string, DrinkRecord[]>;
-        return all[groupId] ?? [];
+        return JSON.parse(localStorage.getItem(DISMISSED) || "[]") as number[];
     } catch {
         return [];
     }
 }
-
-function save(groupId: number, items: DrinkRecord[]) {
+function markSeen(id: number) {
     try {
-        const all = JSON.parse(sessionStorage.getItem(KEY) || "{}") as Record<string, DrinkRecord[]>;
-        all[groupId] = items;
-        sessionStorage.setItem(KEY, JSON.stringify(all));
-    } catch { /* 못 남기면 이번 화면에서만 */ }
+        localStorage.setItem(DISMISSED, JSON.stringify([id, ...seen()].slice(0, 30)));
+    } catch { /* 이번만 */ }
 }
 
-export function QuickCapture({groupId}: {groupId: number}) {
+function useCaptures() {
+    const group = useCurrentGroup();
+    const uploading = useUploading((s) => s.preview);
+    return useQuery({
+        queryKey: ["captures", group?.id],
+        enabled: !!group,
+        queryFn: () => api<{active: Capture | null; recent: Capture[]}>(`/groups/${group!.id}/captures`),
+        refetchInterval: (q) => (q.state.data?.active || uploading ? 2000 : 30000),
+        refetchOnWindowFocus: true,
+    });
+}
+
+/** 캐비넷 오른쪽 아래 + : 찍으면 바로 캐비넷에 넣기 시작 (넣는 중이면 막힘) */
+export function CaptureFab() {
+    const group = useCurrentGroup()!;
     const qc = useQueryClient();
     const input = useRef<HTMLInputElement>(null);
-    const [busy, setBusy] = useState(false);
-    // 술장 화면은 로그인 확인 뒤 브라우저에서만 그려지므로 처음부터 sessionStorage 를 읽는다
-    const [items, setItems] = useState<DrinkRecord[]>(() => (typeof window === "undefined" ? [] : load(groupId)));
-    const update = (next: DrinkRecord[]) => { setItems(next); save(groupId, next); };
-    const refresh = () => {
-        void qc.invalidateQueries({queryKey: ["drinks", groupId]});
-        void qc.invalidateQueries({queryKey: ["home", groupId]});
-    };
+    const {data} = useCaptures();
+    const preview = useUploading((s) => s.preview);
+    const setPreview = useUploading((s) => s.set);
+    const busy = !!preview || !!data?.active;
 
-    // AI 가 알아보는 중인 것은 2초마다 다시 본다
-    const waiting = items.filter((r) => r.drink.pending).map((r) => r.id).join(",");
-    useEffect(() => {
-        if (!waiting) return;
-        const t = setInterval(async () => {
-            const ids = waiting.split(",").map(Number);
-            const fresh = await Promise.all(ids.map((id) => api<DrinkRecord>(`/records/${id}`).catch(() => null)));
-            setItems((cur) => {
-                const next = cur.map((r) => fresh.find((f) => f?.id === r.id) ?? r);
-                save(groupId, next);
-                return next;
-            });
-            if (fresh.some((f) => f && !f.drink.pending)) refresh();
-        }, 2000);
-        return () => clearInterval(t);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [waiting, groupId]);
-
-    const capture = async (file: File) => {
-        setBusy(true);
+    const onFile = async (file: File | undefined) => {
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        setPreview(url);
         try {
             const blob = await resizeToJpeg(file);
             const form = new FormData();
             form.append("file", blob, "photo.jpg");
-            const photo = await api<Photo>(`/groups/${groupId}/photos`, {method: "POST", form});
-            const rec = await api<DrinkRecord>(`/groups/${groupId}/quick-records`, {method: "POST", body: {photo_id: photo.id}});
-            update([rec, ...items].slice(0, 5));
-            refresh();
+            const photo = await api<Photo>(`/groups/${group.id}/photos`, {method: "POST", form});
+            await api(`/groups/${group.id}/quick-records`, {method: "POST", body: {photo_id: photo.id}});
+            await qc.invalidateQueries({queryKey: ["captures", group.id]});
+            void qc.invalidateQueries({queryKey: ["drinks", group.id]});
         } catch (e) {
-            toastError(e, "기록하지 못했어요. 다시 찍어 주세요.");
+            toastError(e);
         } finally {
-            setBusy(false);
-            if (input.current) input.current.value = "";
-        }
-    };
-
-    const rate = async (r: DrinkRecord, rating: Rating) => {
-        try {
-            const next = await api<DrinkRecord>(`/records/${r.id}`, {method: "PATCH", body: {rating}});
-            update(items.map((x) => (x.id === r.id ? {...next, drink: {...next.drink, pending: x.drink.pending && next.drink.pending}} : x)));
-            refresh();
-        } catch (e) {
-            toastError(e);
-        }
-    };
-
-    const remove = async (r: DrinkRecord) => {
-        try {
-            await api(`/records/${r.id}`, {method: "DELETE"});
-            update(items.filter((x) => x.id !== r.id));
-            refresh();
-            toast("지웠어요");
-        } catch (e) {
-            toastError(e);
+            setPreview(null);
+            URL.revokeObjectURL(url);
         }
     };
 
     return (
-        <div>
-            <input ref={input} type="file" accept="image/*" capture="environment" className="hidden"
-                   onChange={(e) => { const f = e.target.files?.[0]; if (f) void capture(f); }}/>
-            <button onClick={() => input.current?.click()} disabled={busy}
-                    className="w-full h-12 rounded-2xl bg-accent text-on-accent font-bold text-[15px] inline-flex items-center justify-center gap-2
-                               shadow-[0_10px_24px_-12px_rgba(142,31,58,.9)] active:scale-[0.99] transition-transform cursor-pointer disabled:opacity-70">
-                {busy ? <Spinner/> : <LuCamera size={19}/>}
-                {busy ? "꽂는 중…" : "찍어서 바로 꽂기"}
+        <>
+            <input ref={input} type="file" accept="image/*" capture="environment" hidden
+                   onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ""; }}/>
+            <button aria-label={busy ? "캐비넷에 넣는 중" : "찍어서 캐비넷에 넣기"} disabled={busy} onClick={() => input.current?.click()}
+                    className="fixed z-30 right-[max(16px,calc(50%-264px))] bottom-[calc(var(--safe-bottom)+8px+58px+14px)] w-14 h-14 rounded-full
+                               bg-accent text-on-accent flex items-center justify-center cursor-pointer
+                               shadow-[0_12px_28px_-8px_rgba(142,31,58,.85)] active:scale-95 transition disabled:opacity-60 disabled:cursor-default">
+                {busy ? <Spinner/> : <LuPlus size={28}/>}
             </button>
+        </>
+    );
+}
 
-            {items.length ? (
-                <ul className="mt-3 flex flex-col gap-2">
-                    {items.map((r) => {
-                        const thumb = r.photos[0]?.thumb_url ?? r.drink.thumb_url;
-                        return (
-                            <li key={r.id} className="flex items-center gap-3 rounded-2xl bg-surface border border-line p-2.5 pr-2">
-                                {thumb ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img src={thumb} alt="" className="w-12 h-14 rounded-xl object-cover bg-fill shrink-0"/>
-                                ) : <span className="w-12 h-14 rounded-xl bg-fill shrink-0"/>}
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-[14px] font-bold text-ink truncate inline-flex items-center gap-1.5 max-w-full">
-                                        {r.drink.pending ? <Spinner/> : null}
-                                        <span className="truncate">{r.drink.name}</span>
-                                    </p>
-                                    <div role="radiogroup" aria-label="만족도" className="mt-1.5 flex gap-1">
-                                        {RATINGS.map((x) => (
-                                            <button key={x.value} role="radio" aria-checked={r.rating === x.value}
-                                                    onClick={() => void rate(r, x.value)}
-                                                    className={`h-7 px-2.5 rounded-full text-[12px] font-bold cursor-pointer transition-colors
-                                                                ${r.rating === x.value ? x.tone : "bg-fill text-ink3"}`}>
-                                                {x.label}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-                                <div className="flex flex-col gap-1 shrink-0">
-                                    <button aria-label="잘못 찍었어요 · 지우기" onClick={() => void remove(r)}
-                                            className="w-9 h-9 rounded-full flex items-center justify-center text-bad bg-bad-soft cursor-pointer">
-                                        <LuTrash2 size={16}/>
-                                    </button>
-                                    <button aria-label="닫기" onClick={() => update(items.filter((x) => x.id !== r.id))}
-                                            className="w-9 h-9 rounded-full flex items-center justify-center text-ink3 cursor-pointer">
-                                        <LuX size={16}/>
-                                    </button>
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ul>
+const STEPS = [
+    {key: "upload", label: "사진 올리는 중"},
+    {key: "analyzing", label: "어떤 술인지 알아보는 중"},
+    {key: "bottle", label: "웹에서 병 모양 찾는 중"},
+];
+
+/** 어느 화면에서든 아래에 뜨는 진행 카드 (넣는 중 하나 + 방금 끝난 것) */
+export function CaptureStatus() {
+    const qc = useQueryClient();
+    const group = useCurrentGroup();
+    const path = usePathname();
+    const {data} = useCaptures();
+    const preview = useUploading((s) => s.preview);
+    const [hidden, setHidden] = useState<number[]>(() => (typeof window === "undefined" ? [] : seen()));
+    const wasActive = useRef<number | null>(null);
+
+    // 넣는 중이던 것이 끝나면 캐비넷·홈을 새로
+    const activeId = data?.active?.id ?? null;
+    useEffect(() => {
+        if (wasActive.current && wasActive.current !== activeId && group) {
+            void qc.invalidateQueries({queryKey: ["drinks", group.id]});
+            void qc.invalidateQueries({queryKey: ["home", group.id]});
+        }
+        wasActive.current = activeId;
+    }, [activeId, group, qc]);
+
+    if (!group || path.startsWith("/record")) return null;
+    const done = (data?.recent ?? []).find((c) => !hidden.includes(c.id) && c.drink);
+    const active = data?.active;
+    if (!preview && !active && !done) return null;
+    const hide = (id: number) => { markSeen(id); setHidden((h) => [id, ...h]); };
+    const step = preview ? 0 : active?.stage === "bottle" ? 2 : 1;
+    const withFab = path === "/drinks";
+
+    return (
+        <div className={`fixed z-30 left-[max(16px,calc(50%-264px))] bottom-[calc(var(--safe-bottom)+8px+58px+14px)]
+                         ${withFab ? "right-[calc(max(16px,calc(50%-264px))+68px)]" : "right-[max(16px,calc(50%-264px))]"}`}>
+            {preview || active ? (
+                <div className="night night-bar rounded-2xl border border-line px-3 py-2.5 flex items-center gap-3 shadow-[0_14px_30px_-12px_rgba(0,0,0,.6)]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={preview ?? active?.thumb_url ?? ""} alt="" className="w-10 h-12 rounded-lg object-cover bg-fill shrink-0"/>
+                    <div className="flex-1 min-w-0">
+                        <p className="text-[13.5px] font-bold text-ink flex items-center gap-1.5"><Spinner/>{STEPS[step].label}</p>
+                        <div className="mt-1.5 flex gap-1" aria-hidden>
+                            {STEPS.map((s, i) => <span key={s.key} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-accent" : "bg-white/15"}`}/>)}
+                        </div>
+                    </div>
+                </div>
+            ) : done && done.drink ? (
+                <DoneCard c={done} onHide={() => hide(done.id)}/>
             ) : null}
+        </div>
+    );
+}
+
+function DoneCard({c, onHide}: {c: Capture; onHide: () => void}) {
+    const qc = useQueryClient();
+    const [rating, setRating] = useState<Rating | null>(null);
+    const d = c.drink!;
+    const rate = async (v: Rating) => {
+        setRating(v);
+        try {
+            await api(`/records/${c.record_id}`, {method: "PATCH", body: {rating: v}});
+            void qc.invalidateQueries({predicate: (q) => q.queryKey[0] !== "captures"});
+        } catch (e) {
+            toastError(e);
+        }
+    };
+    const remove = async () => {
+        try {
+            await api(`/records/${c.record_id}`, {method: "DELETE"});
+            toast("지웠어요");
+            onHide();
+            void qc.invalidateQueries();
+        } catch (e) {
+            toastError(e);
+        }
+    };
+    return (
+        <div className="night night-bar rounded-2xl border border-line pl-2 pr-2 py-2 flex items-center gap-2.5 shadow-[0_14px_30px_-12px_rgba(0,0,0,.6)]">
+            <Link href={`/drinks/${d.id}`} onClick={onHide} className="shrink-0 w-10 h-14 flex items-end justify-center">
+                <Bottle drink={d} className="!h-[52px]"/>
+            </Link>
+            <Link href={`/drinks/${d.id}`} onClick={onHide} className="flex-1 min-w-0">
+                <p className="text-[12px] font-semibold text-good flex items-center gap-1"><LuCheck size={13}/>추가했어요</p>
+                <p className="text-[14px] font-bold text-ink truncate">{d.name}</p>
+            </Link>
+            <div className="flex gap-0.5 shrink-0">
+                {RATINGS.map((x) => (
+                    <button key={x.value} aria-label={x.label} aria-pressed={rating === x.value} onClick={() => void rate(x.value)}
+                            className={`w-8 h-8 rounded-full text-[16px] cursor-pointer ${rating === x.value ? x.tone : "opacity-60"}`}>{x.emoji}</button>
+                ))}
+            </div>
+            <button aria-label="잘못 찍었어요 — 지우기" onClick={() => void remove()} className="w-8 h-8 rounded-full text-ink3 flex items-center justify-center cursor-pointer">
+                <LuTrash2 size={16}/>
+            </button>
+            <button aria-label="닫기" onClick={onHide} className="w-7 h-8 text-ink4 flex items-center justify-center cursor-pointer"><LuX size={15}/></button>
         </div>
     );
 }

@@ -118,6 +118,41 @@ class RecordFlowTests(APITestCase):
         self.assertEqual(r.status_code, 201, r.content)
         return r.json()
 
+    @override_settings(BOTTLE_LOOKUP=True, TOGETHER_NOTIFY_URL="https://together.test/api/v1/linked-apps/notify",
+                       TOGETHER_NOTIFY_KEY="k")
+    def test_capture_runs_to_done_blocks_second_and_pushes_via_together(self):
+        from apps.drinks import bottle_lookup
+        from apps.drinks.models import Analysis
+        from apps.sso.models import OidcIdentity
+        OidcIdentity.objects.create(user=self.mom, issuer="https://idp.test", subject="mom-sub")
+        found = {"shape": "flagon", "glass": "#1F3A8A", "cap": "#C9A24A", "src": "web"}
+        with mock.patch.object(bottle_lookup, "lookup", return_value=found) as lk, \
+                mock.patch("apps.sso.together.requests.post") as post:
+            post.return_value.status_code = 200
+            rec = self.quick(WINE)
+        lk.assert_called_once()
+        a = Analysis.objects.get(record_id=rec["id"])
+        self.assertEqual(a.stage, "done")
+        d = a.record.drink
+        self.assertEqual(d.bottle, found)
+        self.assertEqual(post.call_args.kwargs["json"], {"issuer": "https://idp.test", "subject": "mom-sub",
+                                                         "title": "캐비넷에 추가했어요", "body": WINE["name"], "path": f"drinks/{d.id}"})
+        self.assertEqual(post.call_args.kwargs["headers"], {"Authorization": "Bearer k"})
+        cap = self.client.get(f"/api/groups/{self.g.id}/captures").json()
+        self.assertIsNone(cap["active"])
+        self.assertEqual(cap["recent"][0]["drink"]["id"], d.id)
+
+        # 넣는 중이면 하나 더 넣을 수 없다 (분석이 아직 안 돈 상태)
+        p = self.upload()
+        with mock.patch("apps.drinks.jobs.submit"):
+            with self.captureOnCommitCallbacks(execute=True):
+                first = self.client.post(f"/api/groups/{self.g.id}/quick-records", {"photo_id": p["id"]}, format="json")
+        self.assertEqual(first.status_code, 201)
+        cap = self.client.get(f"/api/groups/{self.g.id}/captures").json()
+        self.assertEqual(cap["active"]["stage"], "analyzing")
+        r = self.client.post(f"/api/groups/{self.g.id}/quick-records", {"photo_id": self.upload()["id"]}, format="json")
+        self.assertEqual(r.status_code, 409)
+
     def test_quick_record_fills_drink_merges_and_deletes(self):
         from apps.ai import AIError
         from apps.drinks.models import Drink, Record

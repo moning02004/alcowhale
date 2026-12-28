@@ -26,7 +26,7 @@ def pool() -> ThreadPoolExecutor:
     return _pool
 
 
-DRINK_FIELDS = ["name", "name_original", "category", "subtype", "producer", "country", "region", "vintage",
+DRINK_FIELDS = ["name", "name_original", "short_name", "category", "subtype", "producer", "country", "region", "vintage",
                 "age_years", "abv", "volume_ml", "ingredients", "description", "tasting_notes", "food_pairing",
                 "serving", "market_price_low", "market_price_high", "sources", "bottle"]
 UNKNOWN_NAME = "이름 모를 술"
@@ -62,24 +62,49 @@ def run(analysis_id: int) -> None:
         a.finished_at = timezone.now()
         a.save(update_fields=["status", "result", "model", "error", "matched_drink", "finished_at"])
         if a.record_id:
-            apply_to_record(a)
+            finish_capture(a, apply_to_record(a))
     finally:
         close_old_connections()
 
 
+def finish_capture(a: Analysis, drink: Drink | None) -> None:
+    """찍어서 캐비넷에 넣기의 나머지: 웹에서 병 찾기 → 다 됨 → 투게더 푸시 (화면을 닫았어도 여기서 끝까지)"""
+    from apps.sso import together
+    try:
+        if drink is not None and drink.name != UNKNOWN_NAME and bottle_lookup.wanted(drink):
+            a.stage = Analysis.BOTTLE
+            a.save(update_fields=["stage"])
+            bottle_lookup.run(drink.id)
+        a.stage = Analysis.FINISHED
+        a.save(update_fields=["stage"])
+    except Exception:
+        log.exception("캐비넷 넣기 %s 마무리 실패", a.id)
+        a.stage = Analysis.FINISHED
+        a.save(update_fields=["stage"])
+    if drink is None:
+        return
+    drink.refresh_from_db()
+    if drink.name == UNKNOWN_NAME:
+        together.notify(a.requested_by_id, "캐비넷에 넣었어요", "어떤 술인지 알아보지 못했어요. 이름을 적어 주세요.", f"drinks/{drink.id}")
+    else:
+        together.notify(a.requested_by_id, "캐비넷에 추가했어요", drink.name, f"drinks/{drink.id}")
+
+
 @transaction.atomic
-def apply_to_record(a: Analysis) -> None:
+def apply_to_record(a: Analysis) -> Drink | None:
     """찍어서 바로 기록한 술(임시)을 분석 결과로 채운다. 술장에 같은 술이 있으면 기록을 그 술로 옮기고 임시 술은 지운다.
     알아보지 못했으면 '이름 모를 술'로 남겨 사람이 고치게 한다."""
     r = Record.objects.select_related("drink").filter(id=a.record_id).first()
-    if r is None or not r.drink.pending:
-        return  # 그새 지웠거나 사람이 이미 고쳤다
+    if r is None:
+        return None  # 그새 지웠다
+    if not r.drink.pending:
+        return r.drink  # 사람이 이미 고쳤다
     temp = r.drink
     result = a.result if a.status == Analysis.DONE and a.result and a.result.get("is_drink") else None
     if result is None:
         temp.name, temp.pending = UNKNOWN_NAME, False
         temp.save(update_fields=["name", "pending"])
-        return
+        return temp
     fields = {k: result[k] for k in DRINK_FIELDS if k in result}
     same = find_same_drink(a.group_id, result, exclude=temp.id)
     if same is None:
@@ -87,8 +112,7 @@ def apply_to_record(a: Analysis) -> None:
             setattr(temp, k, v)
         temp.pending = False
         temp.save()
-        bottle_lookup.queue(temp.id)
-        return
+        return temp
     changed = [k for k, v in fields.items() if v not in (None, "", [], {}) and not getattr(same, k)]
     for k in changed:
         setattr(same, k, fields[k])
@@ -99,7 +123,7 @@ def apply_to_record(a: Analysis) -> None:
         same.save()
     Record.objects.filter(drink=temp).update(drink=same)
     temp.delete()
-    bottle_lookup.queue(same.id)
+    return same
 
 
 def submit(analysis_id: int) -> None:
@@ -113,4 +137,7 @@ def expire_if_stale(a: Analysis) -> Analysis:
     if a.status in (Analysis.PENDING, Analysis.RUNNING) and timezone.now() - a.created_at > STALE_AFTER:
         a.status, a.error, a.finished_at = Analysis.FAILED, "시간이 너무 오래 걸렸어요. 다시 해 주세요.", timezone.now()
         a.save(update_fields=["status", "error", "finished_at"])
+    if a.stage in (Analysis.ANALYZING, Analysis.BOTTLE) and timezone.now() - a.created_at > STALE_AFTER:
+        a.stage = Analysis.GAVE_UP  # 서버가 내려가 멈췄다 — 기록은 남아 있으니 다시 찍을 수 있게
+        a.save(update_fields=["stage"])
     return a

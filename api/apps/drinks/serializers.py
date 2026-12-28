@@ -4,7 +4,7 @@ from apps.drinks import bottle, pricing
 from apps.drinks.models import CATEGORIES, CATEGORY_LABELS, Analysis, Drink, Photo, Record, RecordNote
 from apps.files import storage
 
-DRINK_FIELDS = ["name", "name_original", "category", "subtype", "producer", "country", "region", "vintage",
+DRINK_FIELDS = ["name", "name_original", "short_name", "category", "subtype", "producer", "country", "region", "vintage",
                 "age_years", "abv", "volume_ml", "ingredients", "description", "tasting_notes", "food_pairing",
                 "serving", "market_price_low", "market_price_high", "sources", "bottle"]
 
@@ -93,7 +93,7 @@ def photo_json(p: Photo) -> dict:
 
 
 def drink_brief(d: Drink) -> dict:
-    return {"id": d.id, "name": d.name, "name_original": d.name_original, "category": d.category,
+    return {"id": d.id, "name": d.name, "name_original": d.name_original, "short_name": d.short_name, "category": d.category,
             "category_label": CATEGORY_LABELS.get(d.category, "기타"), "subtype": d.subtype,
             "vintage": d.vintage, "age_years": d.age_years, "pending": d.pending, "bottle": d.bottle or {},
             "thumb_url": storage.url_for(d.label_photo.thumb_key) if d.label_photo_id and d.label_photo else None}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import {useState} from "react";
 import {LuLibrary, LuList, LuSearch} from "react-icons/lu";
 import {Bottle, Cabinet} from "@/components/cabinet";
-import {QuickCapture} from "@/components/quick_capture";
+import {CaptureFab} from "@/components/quick_capture";
 import {Card, Chip, Empty, Loading, PageHeader, inputClass} from "@/components/ui";
 import {api} from "@/lib/api";
 import {CATEGORIES, avgLabel, drinkSubtitle} from "@/lib/format";
@@ -33,7 +33,7 @@ export default function DrinksPage() {
 
     return (
         <div>
-            <PageHeader title="술장" right={
+            <PageHeader title="캐비넷" right={
                 <div role="group" aria-label="보기" className="flex p-0.5 rounded-full bg-fill">
                     {([["shelf", "선반", LuLibrary], ["list", "목록", LuList]] as const).map(([key, label, Icon]) => (
                         <button key={key} onClick={() => setView(key)} aria-label={`${label}으로 보기`} aria-pressed={view === key}
@@ -44,10 +44,8 @@ export default function DrinksPage() {
                     ))}
                 </div>
             }/>
-            <div className="px-5 pt-4">
-                <p className="text-[13px] text-ink3">{group.name}에서 마셔 본 술{data?.length ? ` · ${data.length}병` : ""}</p>
-                <div className="mt-3"><QuickCapture groupId={group.id}/></div>
-                <div className="relative mt-3">
+            <div className="px-5 pt-3">
+                <div className="relative">
                     <LuSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-ink4" size={18}/>
                     <input className={`${inputClass} pl-11`} placeholder="이름·생산자로 찾기" value={q} onChange={(e) => setQ(e.target.value)}/>
                 </div>
@@ -67,8 +65,7 @@ export default function DrinksPage() {
 
             <div className="px-5 mt-4">
                 {isLoading ? <Loading/> : !data?.length ? (
-                    <Empty title={q || category ? "찾는 술이 없어요" : "술장이 비어 있어요"} desc="기록하면 술장에 한 병씩 꽂혀요."
-                           action={<Link href="/record/new" className="text-accent-text font-bold text-[14px]">첫 술 기록하기</Link>}/>
+                    <Empty title={q || category ? "찾는 술이 없어요" : "캐비넷이 비어 있어요"} desc="오른쪽 아래 + 로 찍어 넣어 보세요."/>
                 ) : view === "shelf" ? <Cabinet drinks={data}/> : (
                     <Card>
                         <ul className="divide-y divide-line">
@@ -97,6 +94,7 @@ export default function DrinksPage() {
                     </Card>
                 )}
             </div>
+            <CaptureFab/>
         </div>
     );
 }

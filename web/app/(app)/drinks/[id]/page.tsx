@@ -79,7 +79,7 @@ export default function DrinkPage() {
         try {
             await api(`/records/${recordId}`, {method: "DELETE"});
             await qc.invalidateQueries();
-            if (d.record_count <= 1) router.replace("/drinks"); // 마지막 기록이면 술도 술장에서 빠진다
+            if (d.record_count <= 1) router.replace("/drinks"); // 마지막 기록이면 술도 캐비넷에서 빠진다
         } catch (e) {
             toastError(e);
         }
@@ -95,9 +95,12 @@ export default function DrinkPage() {
             }/>
             <div className="px-5 pt-4">
                 <div className="flex gap-4 items-center">
-                    {d.photo_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={d.photo_url} alt="" className="w-28 h-36 rounded-3xl object-cover bg-fill shrink-0"/>
+                    {d.thumb_url ? (
+                        // 작은 썸네일로 바로 보이고, 누르면 원본
+                        <a href={d.photo_url ?? d.thumb_url} target="_blank" rel="noreferrer" className="shrink-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={d.thumb_url} alt="" decoding="async" className="w-28 h-36 rounded-3xl object-cover bg-fill"/>
+                        </a>
                     ) : <DrinkThumb url={null} category={d.category} size={112} rounded="rounded-3xl"/>}
                     <div className="min-w-0">
                         <p className="text-[12.5px] font-semibold text-accent-text">{d.category_label}</p>
@@ -122,10 +125,8 @@ export default function DrinkPage() {
                 <div className="night mb-3 flex items-center gap-4 rounded-3xl px-4 py-3" style={{background: "linear-gradient(180deg, #5A341C, #2E1A0E)"}}>
                     <span className="h-[84px] flex items-end"><Bottle drink={d}/></span>
                     <span className="flex-1 min-w-0">
-                        <span className="block text-[13px] font-bold text-[#F1E6CF]">술장의 병</span>
-                        <span className="block text-[12px] text-[#F1E6CF]/70 mt-0.5">
-                            {d.bottle?.src === "web" ? "웹에서 찾은 병 사진을 보고 그렸어요" : d.bottle?.src === "user" ? "직접 고른 병이에요" : findingBottle ? "웹에서 병 사진을 찾고 있어요…" : "술 종류에 맞춘 병이에요"}
-                        </span>
+                        <span className="block text-[13px] font-bold text-[#F1E6CF]">캐비넷의 병</span>
+                        {findingBottle ? <span className="block text-[12px] text-[#F1E6CF]/70 mt-0.5">웹에서 찾는 중…</span> : null}
                     </span>
                     <button onClick={() => void findBottle()} disabled={!!findingBottle}
                             className="shrink-0 h-9 px-3 rounded-full bg-[#F1E6CF] text-[#3A2414] text-[12.5px] font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1">
@@ -176,9 +177,9 @@ export default function DrinkPage() {
                 </Card>
 
                 <button onClick={remove} className="mt-8 mb-4 w-full h-12 rounded-2xl text-bad text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer">
-                    <LuTrash2 size={16}/>술장에서 지우기
+                    <LuTrash2 size={16}/>캐비넷에서 지우기
                 </button>
-                <p className="text-center text-[12px] text-ink4 mb-6"><Link href="/drinks">술장으로</Link></p>
+                <p className="text-center text-[12px] text-ink4 mb-6"><Link href="/drinks">캐비넷으로</Link></p>
             </div>
 
             <Sheet open={!!editing} onClose={() => setEditing(null)} title="술 정보 고치기">

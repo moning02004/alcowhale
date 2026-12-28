@@ -15,6 +15,8 @@ INSTRUCTIONS = """너는 술 라벨 감별사다. 가족이 마신 술 사진을
   위스키는 '싱글몰트 스카치'·'블렌디드 스카치'·'버번'·'라이'·'아이리시'·'재패니즈'·'기타 위스키' 중 하나를 우선 쓴다.
 - description: 이 술이 어떤 술인지 2~3문장. tasting_notes: 향·맛 키워드 3~6개. food_pairing: 어울리는 음식 2~5개.
 - market_price_krw_low/high: 한국 매장(마트·주류 판매점) 기준 750ml(또는 그 병 크기) 한 병 가격 범위(원). 찾지 못하면 null.
+- short_name: 캐비넷 선반 이름표에 들어갈 짧은 이름. 한글 6자(영문 10자) 안팎으로, 브랜드 + 숫자 정도만
+  (예: '글렌피딕 12년' → '글렌피딕 12', '샤토 라그랑주 2018' → '라그랑주 18', '참이슬 후레쉬' → '참이슬').
 - bottle: 이 제품의 실제 병 모양(목록에서 가장 가까운 것)과 몸통·마개·비치는 술·라벨 색(#RRGGBB).
   라벨만 찍혀도 아는 제품이면 그 제품의 병으로 고른다 (예: 로얄살루트=flagon, 맥캘란=whisky_tall, 메이커스 마크=wax).
 - 확실하지 않은 칸은 null 이나 빈 값으로 두고, confidence 를 낮춘다. 사진에 술이 없으면 is_drink=false.
@@ -29,6 +31,7 @@ DRINK_SCHEMA = {
         "is_drink": {"type": "boolean", "description": "사진에 술(병·캔·잔)이 있는가"},
         "name": {"type": "string", "description": "한국어 이름"},
         "name_original": {"type": "string", "description": "라벨의 원어 이름"},
+        "short_name": {"type": "string", "description": "캐비넷 이름표에 쓸 짧은 이름 (한글 6자 안팎, 예: '맥캘란 12', '라그랑주')"},
         "category": {"type": "string", "enum": CATEGORY_KEYS},
         "subtype": {"type": "string"},
         "producer": {"type": "string"},
@@ -48,7 +51,7 @@ DRINK_SCHEMA = {
         "bottle": bottle.SCHEMA,
         "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
     },
-    "required": ["is_drink", "name", "name_original", "category", "subtype", "producer", "country", "region",
+    "required": ["is_drink", "name", "name_original", "short_name", "category", "subtype", "producer", "country", "region",
                  "vintage", "age_years", "abv", "volume_ml", "ingredients", "description", "tasting_notes",
                  "food_pairing", "serving", "market_price_krw_low", "market_price_krw_high", "bottle", "confidence"],
     "additionalProperties": False,
@@ -95,6 +98,7 @@ def clean(raw: dict, sources: list[dict] | None = None) -> dict:
         "is_drink": bool(raw.get("is_drink", True)),
         "name": _s(raw.get("name"), 200),
         "name_original": _s(raw.get("name_original"), 200),
+        "short_name": _s(raw.get("short_name"), 30),
         "category": category,
         "subtype": _s(raw.get("subtype"), 100),
         "producer": _s(raw.get("producer"), 200),

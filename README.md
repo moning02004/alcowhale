@@ -70,6 +70,7 @@ AI 는 두 군데에 쓴다: 사진으로 술 알아보기, 추천(마신 술을
 | `ANTHROPIC_MODEL` | 기본 `claude-opus-5-5` |
 | `AI_EFFORT` | `low` · `medium`(기본) · `high` — 높을수록 정확하지만 느리고 비싸다 |
 | `BOTTLE_LOOKUP` | `1`(기본) — 술을 알아보면 웹에서 병 사진을 찾아 비전 모델이 병 모양·색만 읽어 술장에 그린다(사진은 저장 안 함). 이미 있는 술은 `python manage.py find_bottles` |
+| `TOGETHER_NOTIFY_URL` · `TOGETHER_NOTIFY_KEY` | 투게더 푸시 빌리기 — 찍은 술이 캐비넷에 들어가면 '캐비넷에 추가했어요' 알림(통합 로그인으로 들어온 사람만). URL 예 `https://together.example.com/api/v1/linked-apps/notify`, 키는 투게더 /admin '연결 앱' › '알림 키 만들기' |
 | `AI_WEB_SEARCH_MAX_USES` | 한 번 분석에 웹 검색 최대 횟수 (기본 5) |
 | `ANTHROPIC_FALLBACKS` | `default`(기본): Claude 가 정책상 답을 거절하면 서버가 다른 모델로 이어서 답한다. `off` 로 끈다 |
 

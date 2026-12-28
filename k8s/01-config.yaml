@@ -29,6 +29,7 @@ data:
   ANTHROPIC_MODEL: "claude-opus-5-5"
   AI_EFFORT: "medium"
   BOTTLE_LOOKUP: "1"
+  TOGETHER_NOTIFY_URL: ""   # 키(TOGETHER_NOTIFY_KEY)는 Secret 에
   AI_WEB_SEARCH_MAX_USES: "5"
   ANTHROPIC_FALLBACKS: "default"
   # 웹이 쓰는 값 (앱으로 열기·App Links)

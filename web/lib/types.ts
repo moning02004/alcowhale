@@ -18,13 +18,15 @@ export type BottleLook = {shape?: string; glass?: string; cap?: string; liquid?:
 export type DrinkBrief = {
     id: number; name: string; name_original: string; category: Category; category_label: string
     subtype: string; vintage: number | null; age_years: number | null; thumb_url: string | null
+    /** 캐비넷 이름표에 쓰는 짧은 이름 (AI) */
+    short_name?: string
     /** 찍어서 바로 기록한 뒤 AI 가 알아보는 중 */
     pending?: boolean
     bottle?: BottleLook
 }
 
 export type DrinkFields = {
-    name: string; name_original: string; category: Category; subtype: string; producer: string
+    name: string; name_original: string; short_name?: string; category: Category; subtype: string; producer: string
     country: string; region: string; vintage: number | null; age_years: number | null; abv: number | null
     volume_ml: number | null; ingredients: string[]; description: string; tasting_notes: string[]
     food_pairing: string[]; serving: string; market_price_low: number | null; market_price_high: number | null
@@ -107,4 +109,10 @@ export type TasteFilter = {
 }
 export type RecommendationList = {
     enabled: boolean; provider: string; items: Recommendation[]; filters: TasteFilter[]; max_flavors: number
+}
+
+/** 찍어서 캐비넷에 넣기 하나 (GET /groups/:id/captures) */
+export type Capture = {
+    id: number; stage: "analyzing" | "bottle" | "done" | "failed"; record_id: number
+    drink: DrinkBrief | null; thumb_url: string | null; created_at: string
 }

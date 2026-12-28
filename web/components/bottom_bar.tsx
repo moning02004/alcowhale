@@ -6,7 +6,7 @@ import {LuHouse, LuPlus, LuSettings, LuSparkles, LuWine} from "react-icons/lu";
 
 const ITEMS = [
     {path: "/home", name: "홈", icon: LuHouse},
-    {path: "/drinks", name: "술장", icon: LuWine},
+    {path: "/drinks", name: "캐비넷", icon: LuWine},
     {path: "/record/new", name: "기록하기", icon: LuPlus, floating: true},
     {path: "/recommend", name: "추천", icon: LuSparkles},
     {path: "/settings", name: "설정", icon: LuSettings},

@@ -7,6 +7,7 @@
   S3_REGION / S3_BUCKET / S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY / S3_PREFIX
   STORAGE_PROXY          1 이면 /api/files/<키>?exp&sig 로 이 서버를 거쳐 준다 (기본, 버킷을 바깥에 안 열어도 됨)
 """
+import functools
 import hashlib
 import hmac
 import time
@@ -119,12 +120,18 @@ def signature_ok(key: str, exp: int, sig: str) -> bool:
     return exp >= time.time() and hmac.compare_digest(_sig(key, exp), sig)
 
 
+@functools.lru_cache(maxsize=8192)
+def _presigned(key: str, exp: int) -> str:
+    """S3 서명 주소는 만들 때 시각이 들어가 부를 때마다 달라진다 → 같은 날(exp)에는 처음 만든 주소를 다시 써서 캐시가 듣게"""
+    return _client(public=True).generate_presigned_url(
+        "get_object", Params={"Bucket": settings.S3_BUCKET, "Key": _full_key(key)}, ExpiresIn=exp - int(time.time()))
+
+
 def url_for(key: str | None) -> str | None:
     """사진 주소. 만료는 하루 단위로 맞춰 같은 날에는 같은 주소 → 브라우저가 캐시를 쓴다 (최소 하루는 유효)"""
     if not key:
         return None
     exp = (int(time.time()) // DAY + 2) * DAY
     if settings.STORAGE_BACKEND == "s3" and not settings.STORAGE_PROXY:
-        return _client(public=True).generate_presigned_url(
-            "get_object", Params={"Bucket": settings.S3_BUCKET, "Key": _full_key(key)}, ExpiresIn=exp - int(time.time()))
+        return _presigned(key, exp)
     return f"/api/files/{quote(key)}?{urlencode({'exp': exp, 'sig': _sig(key, exp)})}"

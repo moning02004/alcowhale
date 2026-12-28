@@ -1,6 +1,6 @@
 "use client";
 
-// 사진 찍기 또는 술장에서 고르기 → (찍었으면 AI 가 알아보고, 술장에 있는 술이면 그 술을 꺼내 온다) → 기간·만족도·첫 메모
+// 사진 찍기 또는 캐비넷에서 고르기 → (찍었으면 AI 가 알아보고, 캐비넷에 있는 술이면 그 술을 꺼내 온다) → 기간·만족도·첫 메모
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useRouter, useSearchParams} from "next/navigation";
 import {type ChangeEvent, Suspense, useCallback, useEffect, useRef, useState} from "react";
@@ -64,7 +64,7 @@ function RecordNew() {
     const [memo, setMemo] = useState("");
     const [saving, setSaving] = useState(false);
 
-    // ?manual=1 → 사진 없이 직접 (위의 처음 값) · ?drink=<id> → 술장의 그 술로 '또 마셨어요'
+    // ?manual=1 → 사진 없이 직접 (위의 처음 값) · ?drink=<id> → 캐비넷의 그 술로 '또 마셨어요'
     useEffect(() => {
         const drinkId = params.get("drink");
         if (!drinkId) return;
@@ -201,15 +201,13 @@ function RecordNew() {
                                 className="h-[120px] rounded-3xl bg-accent text-on-accent p-4 flex flex-col justify-between text-left cursor-pointer
                                            shadow-[0_12px_30px_-12px_rgba(142,31,58,.9)] active:scale-[0.98] transition-transform">
                             <LuCamera size={26}/>
-                            <span><span className="block text-[16px] font-extrabold">사진 찍기</span>
-                                <span className="block text-[12px] opacity-80 mt-0.5">술장에 있으면 꺼내 와요</span></span>
+                            <span className="block text-[16px] font-extrabold">사진 찍기</span>
                         </button>
                         <button onClick={() => setPicking(true)}
                                 className="h-[120px] rounded-3xl bg-surface border border-line text-ink p-4 flex flex-col justify-between text-left cursor-pointer
                                            active:scale-[0.98] transition-transform">
                             <LuWine size={26} className="text-accent-text"/>
-                            <span><span className="block text-[16px] font-extrabold">술장에서 고르기</span>
-                                <span className="block text-[12px] text-ink3 mt-0.5">마시던 술 또 마실 때</span></span>
+                            <span className="block text-[16px] font-extrabold">캐비넷에서 고르기</span>
                         </button>
                     </div>
                     <div className="mt-4 flex justify-center gap-5 text-[13px] font-semibold text-ink3">
@@ -281,7 +279,7 @@ function RecordNew() {
 
                     {analysis?.matched_drink && choice.kind === "existing" ? (
                         <div className="rounded-2xl bg-good-soft text-good px-4 py-3 text-[13.5px] font-semibold">
-                            술장에 있는 술이라 꺼내 왔어요
+                            캐비넷에 있는 술이라 꺼내 왔어요
                         </div>
                     ) : null}
                     <DrinkSection choice={choice} setChoice={setChoice} editing={editing} setEditing={setEditing}
@@ -322,7 +320,6 @@ function RecordNew() {
                                     </div>
                                 </div>
                             </div>
-                            {!finishedNow ? <p className="mt-2 px-1 text-[12px] text-ink3">남은 술은 마실 때마다 기록에 메모를 더할 수 있어요.</p> : null}
                         </div>
                         <div className="grid grid-cols-[1fr_0.9fr] gap-3">
                             <Field label="산 값 (선택)">
@@ -384,7 +381,7 @@ function DrinkSection({choice, setChoice, editing, setEditing, analysis, onPickE
         return (
             <Card className="p-5">
                 {analysis?.matched_drink ? (
-                    <p className="text-[12.5px] font-semibold text-accent-text mb-3">술장에 있는 술이에요 — 같은 술로 기록해요</p>
+                    <p className="text-[12.5px] font-semibold text-accent-text mb-3">캐비넷에 있는 술이에요 — 같은 술로 기록해요</p>
                 ) : null}
                 <div className="flex items-center gap-3.5">
                     <DrinkThumb url={d.thumb_url} category={d.category} size={60}/>
@@ -398,7 +395,7 @@ function DrinkSection({choice, setChoice, editing, setEditing, analysis, onPickE
                         <button onClick={() => { setChoice({kind: "new", fields: fromAi}); setEditing(false); }}
                                 className="text-[13px] text-ink3 underline underline-offset-4 cursor-pointer">다른 술이에요</button>
                     ) : null}
-                    <button onClick={onPickExisting} className="text-[13px] text-ink3 underline underline-offset-4 cursor-pointer">술장에서 다시 고르기</button>
+                    <button onClick={onPickExisting} className="text-[13px] text-ink3 underline underline-offset-4 cursor-pointer">캐비넷에서 다시 고르기</button>
                 </div>
             </Card>
         );
@@ -414,7 +411,7 @@ function DrinkSection({choice, setChoice, editing, setEditing, analysis, onPickE
                     {f.name ? (
                         <button onClick={() => setEditing(false)} className="mt-4 text-[13px] font-semibold text-accent-text cursor-pointer">다 고쳤어요</button>
                     ) : null}
-                    <button onClick={onPickExisting} className="mt-4 ml-4 text-[13px] text-ink3 underline underline-offset-4 cursor-pointer">술장에서 고르기</button>
+                    <button onClick={onPickExisting} className="mt-4 ml-4 text-[13px] text-ink3 underline underline-offset-4 cursor-pointer">캐비넷에서 고르기</button>
                 </>
             ) : (
                 <>

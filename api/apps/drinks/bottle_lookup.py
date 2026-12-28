@@ -82,6 +82,11 @@ def lookup(d: Drink) -> dict:
     return {**found, "src": "web"} if found.get("shape") else {}
 
 
+def wanted(d: Drink) -> bool:
+    """찾을 만한가: 켜져 있고, 아직 웹·사람 병이 아닐 때"""
+    return ai.enabled() and getattr(settings, "BOTTLE_LOOKUP", True) and (d.bottle or {}).get("src") not in ("web", "user")
+
+
 def run(drink_id: int, force: bool = False) -> None:
     close_old_connections()
     try:

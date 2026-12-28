@@ -46,6 +46,7 @@ api = [
     path("drinks/<int:drink_id>/bottle", drinks.DrinkBottleView.as_view()),
     path("groups/<int:group_id>/records", drinks.RecordListView.as_view()),
     path("groups/<int:group_id>/quick-records", drinks.QuickRecordView.as_view()),
+    path("groups/<int:group_id>/captures", drinks.CaptureView.as_view()),
     path("records/<int:record_id>", drinks.RecordDetailView.as_view()),
     path("records/<int:record_id>/notes", drinks.RecordNoteListView.as_view()),
     path("notes/<int:note_id>", drinks.RecordNoteDetailView.as_view()),

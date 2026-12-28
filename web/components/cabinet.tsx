@@ -97,6 +97,63 @@ function outline(s: Shape): string {
     return d + "Z";
 }
 
+/** 바닥 반폭 (그림자 크기) */
+function bottomHalf(s: Shape): number {
+    const last = s.segs[s.segs.length - 1];
+    const prev = s.segs[s.segs.length - 2];
+    const x = (g: Seg | undefined) => (!g ? 10 : g[0] === "C" ? g[5] : g[0] === "Q" ? g[3] : g[1]);
+    return Math.max(x(last), x(prev) ?? 0);
+}
+
+/** 바탕이 밝으면 어두운 잉크, 어두우면 밝은 잉크 */
+function inkOn(hex: string): string {
+    const n = parseInt(hex.slice(1), 16);
+    const l = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+    return l > 140 ? "#2A1A14" : "#F1E6CF";
+}
+
+/** 라벨 한 장: 바탕 → 위아래 띠 → 문장 → 이름처럼 보이는 굵은 줄 → 잔글씨 줄. 실제 글자는 쓰지 않는다 */
+function LabelArt({lab, paper, accent}: {lab: NonNullable<Shape["label"]>; paper: string; accent: string}) {
+    const ink = inkOn(paper);
+    const {y, h, w} = lab;
+    const cy = y + h / 2;
+    if (lab.round) {
+        return (
+            <g>
+                <ellipse cx="20" cy={cy} rx={w} ry={h / 2} fill={paper}/>
+                <ellipse cx="20" cy={cy} rx={w - 1} ry={h / 2 - 1} fill="none" stroke={accent} strokeWidth=".5" opacity=".8"/>
+                <rect x={20 - w * 0.55} y={cy - 1.1} width={w * 1.1} height="1.9" rx=".5" fill={ink} opacity=".75"/>
+                <rect x={20 - w * 0.35} y={cy + 2.1} width={w * 0.7} height=".7" fill={ink} opacity=".45"/>
+            </g>
+        );
+    }
+    const tall = w < 8; // 사케처럼 좁고 세로로 긴 라벨
+    return (
+        <g>
+            <rect x={20 - w} y={y} width={w * 2} height={h} fill={paper}/>
+            {/* 위아래 띠 */}
+            <rect x={20 - w} y={y + 1.2} width={w * 2} height=".55" fill={accent} opacity=".85"/>
+            <rect x={20 - w} y={y + h - 1.75} width={w * 2} height=".55" fill={accent} opacity=".85"/>
+            {tall ? (
+                <>
+                    <rect x="18.6" y={y + h * 0.18} width="2.8" height={h * 0.46} rx=".6" fill={ink} opacity=".75"/>
+                    <circle cx="20" cy={y + h * 0.76} r="1.8" fill={accent} opacity=".9"/>
+                </>
+            ) : (
+                <>
+                    {/* 문장(작은 방패·원) */}
+                    <circle cx="20" cy={y + h * 0.27} r={Math.min(2.4, h * 0.1)} fill="none" stroke={accent} strokeWidth=".55"/>
+                    <circle cx="20" cy={y + h * 0.27} r={Math.min(1, h * 0.04)} fill={accent}/>
+                    {/* 이름처럼 보이는 굵은 줄 + 잔글씨 */}
+                    <rect x={20 - w * 0.62} y={y + h * 0.45} width={w * 1.24} height={Math.max(1.6, h * 0.08)} rx=".5" fill={ink} opacity=".8"/>
+                    <rect x={20 - w * 0.42} y={y + h * 0.62} width={w * 0.84} height=".7" fill={ink} opacity=".45"/>
+                    <rect x={20 - w * 0.5} y={y + h * 0.72} width={w} height=".7" fill={ink} opacity=".35"/>
+                </>
+            )}
+        </g>
+    );
+}
+
 const PATHS = Object.fromEntries(Object.entries(SHAPES).map(([k, s]) => [k, outline(s)]));
 
 // ---- 모르는 술은 종류대로 ----------------------------------------------------------
@@ -202,22 +259,17 @@ export function Bottle({drink, className = ""}: {drink: Pick<DrinkBrief, "catego
                         <rect x="0" y={s.fill ?? 60} width="40" height=".8" fill="#fff" opacity=".35"/>
                     </>
                 ) : null}
-                {/* 라벨 (글씨 없이 바탕과 테두리만) */}
-                {lab ? (
-                    lab.round ? (
-                        <ellipse cx="20" cy={lab.y + lab.h / 2} rx={lab.w} ry={lab.h / 2} fill={look.label!}/>
-                    ) : (
-                        <>
-                            <rect x={20 - lab.w} y={lab.y} width={lab.w * 2} height={lab.h} fill={look.label!}/>
-                            <rect x={20 - lab.w} y={lab.y + 1.6} width={lab.w * 2} height=".5" fill={look.cap} opacity=".7"/>
-                            <rect x={20 - lab.w} y={lab.y + lab.h - 2.1} width={lab.w * 2} height=".5" fill={look.cap} opacity=".7"/>
-                        </>
-                    )
-                ) : null}
+                {/* 라벨: 글씨 대신 글씨처럼 보이는 줄·문장(紋章) */}
+                {lab ? <LabelArt lab={lab} paper={look.label!} accent={look.cap}/> : null}
                 {/* 마개·호일 */}
                 <rect x="0" y="0" width="40" height={s.cap} fill={look.cap}/>
                 <rect x="0" y={s.cap - 0.8} width="40" height=".8" fill="#000" opacity=".25"/>
                 {s.crown ? <rect x="0" y={top} width="40" height="1.6" fill="#fff" opacity=".35"/> : null}
+                {/* 호일 주름 · 입구 테두리 */}
+                {!s.wax && s.cap - top > 8 ? [0.3, 0.55].map((f) => (
+                    <rect key={f} x="0" y={top + (s.cap - top) * f} width="40" height=".45" fill="#000" opacity=".22"/>
+                )) : null}
+                <rect x="0" y={top} width="40" height="1.3" fill="#fff" opacity=".22"/>
                 {/* 둥근 유리 음영 (라벨·마개 위로도) */}
                 <rect x="0" y="0" width="40" height="120" fill={`url(#${id}r)`}/>
                 {/* 바닥의 두꺼운 유리 */}
@@ -242,6 +294,8 @@ export function Bottle({drink, className = ""}: {drink: Pick<DrinkBrief, "catego
                 <rect x={20 - (lab?.w ?? 10) * 0.62} y={top + 4} width="2.2" height={112 - top} rx="1.1" fill={`url(#${id}h)`} opacity=".55"/>
                 <rect x={20 + (lab?.w ?? 10) * 0.55} y={Math.max(top + 8, (s.fill ?? 60) - 4)} width="1" height="40" rx=".5" fill="#fff" opacity=".18"/>
             </g>
+            {/* 선반에 닿는 그림자 */}
+            <ellipse cx="20" cy="119.6" rx={bottomHalf(s) + 2} ry="1.3" fill="#000" opacity=".45"/>
             {/* 테두리를 아주 살짝 (어두운 선반 위에서 실루엣이 보이게) */}
             <path d={path} fill="none" stroke="#000" strokeOpacity=".35" strokeWidth=".5"/>
         </svg>
@@ -270,6 +324,26 @@ export function Cabinet({drinks}: {drinks: DrinkListItem[]}) {
     );
 }
 
+/** 이름표에 쓸 이름: AI 가 지은 짧은 이름, 없으면 괄호를 빼고 앞 두 낱말 ('맥캘란 12년 셰리 오크' → '맥캘란 12') */
+export function tagName(d: Pick<DrinkBrief, "name" | "short_name">): string {
+    if (d.short_name?.trim()) return d.short_name.trim();
+    const words = d.name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).filter(Boolean);
+    return words.slice(0, 2).map((w, i) => (i > 0 ? w.replace(/^(\d+)년$/, "$1") : w)).join(" ") || d.name;
+}
+
+function NameTag({text}: {text: string}) {
+    // 칸 너비 ≈ 60px: 한글 기준 7자까지 8px, 9자까지 6.8px, 그 너머는 6px + 말줄임
+    const n = [...text].reduce((a, ch) => a + (/[\u3131-\uD79D]/.test(ch) ? 1 : 0.6), 0);
+    const size = n <= 6.5 ? 8 : n <= 8.5 ? 6.8 : 6;
+    return (
+        <span style={{fontSize: size}}
+              className="absolute left-[2px] right-[2px] top-[calc(100%+2px)] h-[12px] rounded-[2px] bg-[#F1E6CF] text-[#3A2414] shadow-[0_1px_1.5px_rgba(0,0,0,.45)]
+                         font-bold leading-[12px] text-center whitespace-nowrap overflow-hidden text-ellipsis px-[2px] pointer-events-none tracking-[-0.02em]">
+            {text}
+        </span>
+    );
+}
+
 function Board({art, items}: {art: typeof CABINET; items: DrinkListItem[]}) {
     return (
         <div className="relative w-full select-none drop-shadow-[0_18px_24px_rgba(40,20,10,.35)]" style={{aspectRatio: art.ratio}}>
@@ -292,11 +366,8 @@ function Board({art, items}: {art: typeof CABINET; items: DrinkListItem[]}) {
                                         </span>
                                     ) : null}
                                 </Link>
-                                {/* 선반 앞 이름표 */}
-                                <span className="absolute left-[3px] right-[3px] top-[calc(100%+2px)] h-[11px] rounded-[2px] bg-[#F1E6CF] text-[#3A2414]
-                                                 shadow-[0_1px_1.5px_rgba(0,0,0,.45)] text-[7.5px] font-bold leading-[11px] text-center truncate px-[2px] pointer-events-none">
-                                    {d.pending ? "알아보는 중" : d.name}
-                                </span>
+                                {/* 선반 앞 이름표: 짧은 이름(AI) → 없으면 앞 두 낱말. 길면 글씨를 줄여 칸 안에 */}
+                                <NameTag text={d.pending ? "알아보는 중" : tagName(d)}/>
                             </li>
                         ))}
                     </ul>

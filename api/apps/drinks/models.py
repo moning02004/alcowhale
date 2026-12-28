@@ -34,6 +34,8 @@ class Drink(models.Model):
     group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name="drinks")
     name = models.CharField(max_length=200)
     name_original = models.CharField(max_length=200, blank=True)
+    # 캐비넷 이름표에 쓰는 짧은 이름 (AI 가 지어 줌, 비면 웹이 이름을 줄여 쓴다)
+    short_name = models.CharField(max_length=30, blank=True)
     normalized_name = models.CharField(max_length=200, db_index=True, editable=False)
     category = models.CharField(max_length=20, choices=CATEGORIES, default="other")
     subtype = models.CharField(max_length=100, blank=True)          # 레드 와인, 싱글몰트 스카치 …
@@ -141,6 +143,10 @@ class Analysis(models.Model):
     matched_drink = models.ForeignKey(Drink, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # 찍어서 바로 기록했으면 그 기록 (분석이 끝나면 이 기록의 술을 채우거나 같은 술로 옮긴다, jobs.apply_to_record)
     record = models.ForeignKey("Record", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # 찍어서 캐비넷에 넣기의 진행: 알아보는 중 → 웹에서 병 찾는 중 → 다 됨 (화면을 닫아도 서버에서 이어 간다)
+    ANALYZING, BOTTLE, FINISHED, GAVE_UP = "analyzing", "bottle", "done", "failed"
+    STAGES = [(ANALYZING, "알아보는 중"), (BOTTLE, "병 찾는 중"), (FINISHED, "다 됨"), (GAVE_UP, "멈춤")]
+    stage = models.CharField(max_length=10, choices=STAGES, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 

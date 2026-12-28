@@ -1,10 +1,11 @@
 import uuid
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.db.models import Avg, Count, F, Max, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -280,6 +281,8 @@ class QuickRecordView(APIView):
     @transaction.atomic
     def post(self, request, group_id):
         membership(request.user, group_id)
+        if active_capture(request.user, group_id):
+            return Response({"detail": "지금 캐비넷에 넣고 있는 술이 있어요. 끝나면 다시 찍어 주세요."}, status=409)
         photo = get_object_or_404(Photo, id=request.data.get("photo_id"), group_id=group_id, record__isnull=True)
         try:
             rating = int(request.data.get("rating", Record.OK))
@@ -294,9 +297,39 @@ class QuickRecordView(APIView):
         photo.record = r
         photo.save(update_fields=["record"])
         if use_ai:
-            a = Analysis.objects.create(group_id=group_id, photo=photo, requested_by=request.user, record=r)
+            a = Analysis.objects.create(group_id=group_id, photo=photo, requested_by=request.user, record=r,
+                                        stage=Analysis.ANALYZING)
             transaction.on_commit(lambda: jobs.submit(a.id))
         return Response(records_json(group_id, record_queryset(group_id).filter(id=r.id))[0], status=201)
+
+
+def _captures(user, group_id):
+    return Analysis.objects.filter(group_id=group_id, requested_by=user, record__isnull=False).exclude(stage="")
+
+
+def active_capture(user, group_id) -> Analysis | None:
+    for a in _captures(user, group_id).filter(stage__in=[Analysis.ANALYZING, Analysis.BOTTLE]).order_by("-id")[:3]:
+        if jobs.expire_if_stale(a).stage in (Analysis.ANALYZING, Analysis.BOTTLE):
+            return a
+    return None
+
+
+def capture_json(a: Analysis) -> dict:
+    r = Record.objects.select_related("drink__label_photo").filter(id=a.record_id).first()
+    return {"id": a.id, "stage": a.stage, "record_id": a.record_id, "drink": drink_brief(r.drink) if r else None,
+            "thumb_url": storage.url_for(a.photo.thumb_key), "created_at": a.created_at}
+
+
+class CaptureView(APIView):
+    """내가 찍어서 캐비넷에 넣는 중인 것(하나)과 방금(30분 안) 끝난 것들. 웹은 어느 화면에서든 이걸 보고 진행을 보여 준다"""
+
+    def get(self, request, group_id):
+        membership(request.user, group_id)
+        active = active_capture(request.user, group_id)
+        recent = _captures(request.user, group_id).filter(
+            stage=Analysis.FINISHED, created_at__gte=timezone.now() - timedelta(minutes=30)).select_related("photo").order_by("-id")[:5]
+        return Response({"active": capture_json(active) if active else None,
+                         "recent": [capture_json(a) for a in recent if a.record_id]})
 
 
 class RecordDetailView(APIView):

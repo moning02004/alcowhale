@@ -9,7 +9,7 @@ import {THEME_BOOT, THEME_COLOR} from "@/lib/theme_boot";
 
 export const metadata: Metadata = {
     title: "술고래 — 우리 집 술 기록",
-    description: "사진 한 장으로 술을 알아보고, 가족과 마신 술을 기록하는 술장",
+    description: "사진 한 장으로 술을 알아보고, 가족과 마신 술을 기록하는 캐비넷",
     manifest: "/manifest.webmanifest",
     icons: {icon: "/icon.svg", apple: "/icon.svg"},
     appleWebApp: {title: "술고래", statusBarStyle: "default"},

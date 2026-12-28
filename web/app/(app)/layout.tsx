@@ -4,6 +4,7 @@
 import {usePathname, useRouter} from "next/navigation";
 import {type ReactNode, useEffect} from "react";
 import {BottomBar, BOTTOMBAR_SPACE} from "@/components/bottom_bar";
+import {CaptureStatus} from "@/components/quick_capture";
 import {Loading} from "@/components/ui";
 import {useCurrentGroup} from "@/lib/group";
 import {useRequireAuth} from "@/lib/use_require_auth";
@@ -25,7 +26,7 @@ export default function AppLayout({children}: {children: ReactNode}) {
             {/* 배경은 화면에 고정 (스크롤해도 위 머리줄 뒤 색이 본문 배경과 같게) */}
             <div aria-hidden className="mood fixed inset-0 -z-10"/>
             <div className="w-full max-w-[560px] mx-auto">{children}</div>
-            {hideBar ? null : <BottomBar/>}
+            {hideBar ? null : <><CaptureStatus/><BottomBar/></>}
         </main>
     );
 }

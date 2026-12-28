@@ -8,7 +8,7 @@ import {api} from "@/lib/api";
 import {drinkSubtitle} from "@/lib/format";
 import type {DrinkListItem} from "@/lib/types";
 
-/** 술장에 있는 술 고르기 ('또 마셨어요') */
+/** 캐비넷에 있는 술 고르기 ('또 마셨어요') */
 export function DrinkPicker({groupId, open, onClose, onPick}:
                                 {groupId: number; open: boolean; onClose: () => void; onPick: (d: DrinkListItem) => void}) {
     const [q, setQ] = useState("");
@@ -18,7 +18,7 @@ export function DrinkPicker({groupId, open, onClose, onPick}:
         enabled: open,
     });
     return (
-        <Sheet open={open} onClose={onClose} title="술장에서 고르기">
+        <Sheet open={open} onClose={onClose} title="캐비넷에서 고르기">
             <input className={inputClass} placeholder="이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} autoFocus/>
             <div className="mt-3 min-h-[200px]">
                 {isFetching && !data ? <div className="flex justify-center py-10 text-ink3"><Spinner/></div> : null}

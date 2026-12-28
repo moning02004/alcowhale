@@ -28,7 +28,7 @@ export default function Onboarding() {
                     {user?.name ? `${user.name}님, ` : ""}반가워요!<br/>함께 마실 그룹이 필요해요
                 </h1>
                 <p className="mt-2 text-[14px] text-ink3 leading-relaxed">
-                    기록과 술장, 통계는 그룹마다 따로 모여요. 가족 그룹을 만들거나 초대 코드로 들어가세요.
+                    기록과 캐비넷, 통계는 그룹마다 따로 모여요. 가족 그룹을 만들거나 초대 코드로 들어가세요.
                 </p>
                 <div className="mt-8">
                     <GroupForms onDone={() => router.replace("/home")}/>
